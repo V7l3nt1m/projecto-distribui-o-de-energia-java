@@ -18,7 +18,6 @@ public class DisConsumoRequestDTO
 {
     private String nome;
     private BigDecimal potencia;
-    private EstadoDisp estado;
     private Integer prioridade;
     private LocalTime perfilUtilInicio;
     private LocalTime perfilUtilFim;

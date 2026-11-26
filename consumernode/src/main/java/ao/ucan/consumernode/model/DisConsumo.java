@@ -28,6 +28,7 @@ import org.springframework.data.mongodb.core.index.Indexed;
 @Data
 public class DisConsumo 
 {
+    
     @Id
     private String id; //para evitar ids 1,2,3, melhor UUID
     @Indexed //Facilitar a consulta por dispositivos de um node

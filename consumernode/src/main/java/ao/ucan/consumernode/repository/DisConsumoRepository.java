@@ -5,6 +5,7 @@
 package ao.ucan.consumernode.repository;
 
 import ao.ucan.consumernode.model.DisConsumo;
+import java.util.List;
 import org.springframework.data.mongodb.repository.MongoRepository;
 /**
  *
@@ -12,5 +13,5 @@ import org.springframework.data.mongodb.repository.MongoRepository;
  */
 public interface DisConsumoRepository extends MongoRepository<DisConsumo, String>
 {
-     
+    List<DisConsumo> findByNodeId(String nodeId);
 }

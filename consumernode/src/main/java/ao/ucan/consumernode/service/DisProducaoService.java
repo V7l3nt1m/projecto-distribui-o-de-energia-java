@@ -4,10 +4,122 @@
  */
 package ao.ucan.consumernode.service;
 
+import ao.ucan.consumernode.repository.DisProducaoRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import ao.ucan.consumernode.model.DisProducao;
+import ao.ucan.consumernode.dto.DisProducaoRequestDTO;
+import ao.ucan.consumernode.dto.DisProducaoResponseDTO;
+import ao.ucan.consumernode.dto.DispEstadoRequestDTO;
+import ao.ucan.consumernode.dto.DispEstadoResponseDTO;
+import java.util.List;
+import java.util.Optional;
+import ao.ucan.consumernode.config.AppPropertiesConfig;
 /**
  *
  * @author pradopc
  */
-public class DisProducaoService {
+@Service
+@RequiredArgsConstructor
+public class DisProducaoService 
+{
+    private final DisProducaoRepository repository;
+    private final AppPropertiesConfig appProp;
     
+    public DisProducaoResponseDTO salvar(DisProducaoRequestDTO dto)
+    {
+       DisProducao modelProducao = new DisProducao();
+       modelProducao.setNodeId(appProp.getNodeId());
+       modelProducao.setNome(dto.getNome());
+       modelProducao.setCapacidade(dto.getCapacidade());
+       modelProducao.setProdAtual(dto.getProdAtual());
+       
+       DisProducao producaoSalvo = repository.save(modelProducao);
+       
+       return new DisProducaoResponseDTO(producaoSalvo.getId(), producaoSalvo.getNodeId(),
+               producaoSalvo.getNome(), producaoSalvo.getCapacidade(),
+               producaoSalvo.getProdAtual(), producaoSalvo.getEstado());
+    }
+    
+    public Boolean removerDisp(String id)
+    {
+        Boolean dispExists = repository.existsById(id);
+        
+        if(dispExists)
+        {
+            repository.deleteById(id);
+            return true;
+        }
+        
+        return false;   
+    }
+    
+    public DisProducaoResponseDTO actualizarById(String id, DisProducaoRequestDTO dto)
+    {
+        Optional<DisProducao> dispositivo = repository.findById(id);
+        
+        if (dispositivo.isEmpty()) return null;
+        
+        DisProducao dispositivoObtido = dispositivo.get();
+        
+        dispositivoObtido.setNome(dto.getNome());
+        dispositivoObtido.setCapacidade(dto.getCapacidade());
+        dispositivoObtido.setProdAtual(dto.getProdAtual());
+        
+        repository.save(dispositivoObtido);
+        
+        return new DisProducaoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
+                dispositivoObtido.getNome(), dispositivoObtido.getCapacidade(),
+                dispositivoObtido.getProdAtual(), dispositivoObtido.getEstado());
+    }
+    
+    public DispEstadoResponseDTO alterarEstado(String id, DispEstadoRequestDTO dto)
+    {
+        Optional<DisProducao> dispositivo = repository.findById(id);
+        
+        if (dispositivo.isEmpty()) return null;
+        
+        DisProducao dispositivoObtido = dispositivo.get();
+        
+        dispositivoObtido.setEstado(dto.getEstado());
+        
+        repository.save(dispositivoObtido);
+        
+        return new DispEstadoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
+                dispositivoObtido.getNome(), dispositivoObtido.getEstado());
+    }
+    
+    public DisProducaoResponseDTO getById(String id)
+    {
+        Optional<DisProducao> disById = repository.findById(id);
+        if (disById.isEmpty()) return null;
+        
+        DisProducao dispositivoObtido = disById.get();
+        
+        return new DisProducaoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
+                dispositivoObtido.getNome(), dispositivoObtido.getCapacidade(),
+                dispositivoObtido.getProdAtual(), dispositivoObtido.getEstado());
+    }
+    
+    public List<DisProducaoResponseDTO> getAllDevices()
+    {
+        List<DisProducao> todosDevices = repository.findAll();
+        
+        return todosDevices.stream()
+                .map(fnctn -> new DisProducaoResponseDTO(fnctn.getId(), fnctn.getNodeId(), fnctn.getNome(),
+                        fnctn.getCapacidade(), fnctn.getProdAtual(), fnctn.getEstado()))
+                .toList();
+    }
+    
+    public List<DisProducaoResponseDTO> getAllDevByNodeId(String nodeId)
+    {
+        List<DisProducao> findByNodeId = repository.findByNodeId(nodeId);
+        
+        if (findByNodeId.isEmpty()) return null;
+        
+        return findByNodeId.stream()
+                .map(fnctn -> new DisProducaoResponseDTO(fnctn.getId(), fnctn.getNodeId(), fnctn.getNome(),
+                        fnctn.getCapacidade(), fnctn.getProdAtual(), fnctn.getEstado()))
+                .toList();
+    }
 }

@@ -4,10 +4,18 @@
  */
 package ao.ucan.consumernode.dto;
 
+import ao.ucan.consumernode.model.EstadoDisp;
+import java.math.BigDecimal;
+import lombok.Data;
+
 /**
  *
  * @author pradopc
  */
-public class DisProducaoRequestDTO {
-    
+@Data
+public class DisProducaoRequestDTO 
+{
+    private String nome;
+    private BigDecimal capacidade;
+    private BigDecimal prodAtual;
 }

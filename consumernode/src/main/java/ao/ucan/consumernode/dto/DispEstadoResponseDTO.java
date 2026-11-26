@@ -14,9 +14,10 @@ import lombok.Data;
  */
 @Data
 @AllArgsConstructor
-
-public class DiscConsumoEstadoRequestDTO 
+public class DispEstadoResponseDTO 
 {
     private String id;
+    private String nodeId;
+    private String nome;
     private EstadoDisp estado;
 }

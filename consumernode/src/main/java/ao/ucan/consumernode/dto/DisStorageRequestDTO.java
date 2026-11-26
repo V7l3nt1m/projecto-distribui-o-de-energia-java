@@ -4,10 +4,19 @@
  */
 package ao.ucan.consumernode.dto;
 
+import java.math.BigDecimal;
+import lombok.Data;
+
 /**
  *
  * @author pradopc
  */
-public class DisStorageRequestDTO {
-    
+@Data
+public class DisStorageRequestDTO 
+{
+    private BigDecimal capMax;
+    private BigDecimal energArmazenada;
+    private BigDecimal reservMin;
+    private BigDecimal limCarga;
+    private BigDecimal limDescarga;
 }

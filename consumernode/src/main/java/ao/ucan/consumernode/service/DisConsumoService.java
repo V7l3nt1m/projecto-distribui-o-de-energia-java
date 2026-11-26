@@ -10,9 +10,11 @@ import org.springframework.stereotype.Service;
 import ao.ucan.consumernode.model.DisConsumo;
 import ao.ucan.consumernode.dto.DisConsumoRequestDTO;
 import ao.ucan.consumernode.dto.DisConsumoResponseDTO;
-import ao.ucan.consumernode.dto.DiscConsumoEstadoRequestDTO;
-import ao.ucan.consumernode.dto.DiscConsumoEstadoResponseDTO;
+import ao.ucan.consumernode.dto.DispEstadoRequestDTO;
+import ao.ucan.consumernode.dto.DispEstadoResponseDTO;
+import java.util.List;
 import java.util.Optional;
+import ao.ucan.consumernode.config.AppPropertiesConfig;
 
 /**
  *
@@ -22,11 +24,15 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class DisConsumoService 
 {
+    
     private final DisConsumoRepository repository;
+    private final AppPropertiesConfig appProp;
+    
     
     public DisConsumoResponseDTO salvar(DisConsumoRequestDTO dto)
     {
        DisConsumo modelConsumo = new DisConsumo();
+       modelConsumo.setNodeId(appProp.getNodeId());
        modelConsumo.setNome(dto.getNome());
        modelConsumo.setPotencia(dto.getPotencia());
        modelConsumo.setPrioridade(dto.getPrioridade());
@@ -66,7 +72,6 @@ public class DisConsumoService
         
        dispositivoObtido.setNome(dto.getNome());
        dispositivoObtido.setPotencia(dto.getPotencia());
-       dispositivoObtido.setEstado(dto.getEstado());
        dispositivoObtido.setPrioridade(dto.getPrioridade());
        dispositivoObtido.setPerfilUtilInicio(dto.getPerfilUtilInicio());
        dispositivoObtido.setPerfilUtilFim(dto.getPerfilUtilFim());
@@ -82,7 +87,7 @@ public class DisConsumoService
     
     
     
-    public DiscConsumoEstadoResponseDTO alterarEstado(String id, DiscConsumoEstadoRequestDTO dto)
+    public DispEstadoResponseDTO alterarEstado(String id, DispEstadoRequestDTO dto)
     {
         Optional<DisConsumo> dispositivo = repository.findById(id);
        
@@ -95,10 +100,46 @@ public class DisConsumoService
         
         repository.save(dispositivoObtido);
         
-        return new DiscConsumoEstadoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(), dispositivoObtido.getNome(), 
+        return new DispEstadoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(), dispositivoObtido.getNome(), 
                 dispositivoObtido.getEstado());
 
     }
     
-    //pegar dispositivos por nodeId, pegar todos os devices
+    public DisConsumoResponseDTO getById(String id)
+    {
+        Optional<DisConsumo> disById = repository.findById(id);
+        if (disById.isEmpty()) return null;
+        
+        DisConsumo dispositivoObtido = disById.get();
+        
+        return new DisConsumoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(), dispositivoObtido.getNome(),
+        dispositivoObtido.getPotencia(), dispositivoObtido.getEstado(), dispositivoObtido.getPrioridade(), dispositivoObtido.getPerfilUtilInicio(),
+        dispositivoObtido.getPerfilUtilFim());
+    }
+    
+    
+    public List<DisConsumoResponseDTO> getAllDevices()
+    {
+        List<DisConsumo> todosDevices = repository.findAll();
+        
+        return todosDevices.stream()
+                .map(fnctn -> new DisConsumoResponseDTO(fnctn.getId(), fnctn.getNodeId(), fnctn.getNome(),
+        fnctn.getPotencia(), fnctn.getEstado(), fnctn.getPrioridade(), fnctn.getPerfilUtilInicio(),
+        fnctn.getPerfilUtilFim()))
+                .toList();
+    }
+    
+    public List<DisConsumoResponseDTO> getAllDevByNodeId(String nodeId)
+    {
+        List<DisConsumo> findByNodeId = repository.findByNodeId(nodeId);
+        
+        if (findByNodeId.isEmpty()) return null;
+        
+        return findByNodeId.stream()
+                .map(fnctn -> new DisConsumoResponseDTO(fnctn.getId(), fnctn.getNodeId(), fnctn.getNome(),
+        fnctn.getPotencia(), fnctn.getEstado(), fnctn.getPrioridade(), fnctn.getPerfilUtilInicio(),
+        fnctn.getPerfilUtilFim()))
+                .toList();
+    }
+    
 }
