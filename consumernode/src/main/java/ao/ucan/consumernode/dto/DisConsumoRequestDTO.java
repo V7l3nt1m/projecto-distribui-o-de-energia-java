@@ -4,7 +4,6 @@
  */
 package ao.ucan.consumernode.dto;
 
-import ao.ucan.consumernode.model.EstadoDisp;
 import java.math.BigDecimal;
 import java.time.LocalTime;
 import lombok.Data;
