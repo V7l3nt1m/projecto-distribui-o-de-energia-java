@@ -15,6 +15,8 @@ import ao.ucan.consumernode.dto.DispEstadoResponseDTO;
 import java.util.List;
 import java.util.Optional;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
+import ao.ucan.consumernode.model.EstadoDisp;
+import java.math.BigDecimal;
 /**
  *
  * @author pradopc
@@ -111,15 +113,20 @@ public class DisProducaoService
                 .toList();
     }
     
-    public List<DisProducaoResponseDTO> getAllDevByNodeId(String nodeId)
+    public BigDecimal getProducaoAtual()
     {
-        List<DisProducao> findByNodeId = repository.findByNodeId(nodeId);
+        BigDecimal prodAtual = BigDecimal.ZERO;
         
-        if (findByNodeId.isEmpty()) return null;
+        List<DisProducao> findAlldev = repository.findAll();
+                
+        for (DisProducao dispositivo : findAlldev) 
+        {
+            if (dispositivo.getEstado() == EstadoDisp.ACTIVO) 
+            {
+                prodAtual = prodAtual.add(dispositivo.getProdAtual());
+            }
+        }
         
-        return findByNodeId.stream()
-                .map(fnctn -> new DisProducaoResponseDTO(fnctn.getId(), fnctn.getNodeId(), fnctn.getNome(),
-                        fnctn.getCapacidade(), fnctn.getProdAtual(), fnctn.getEstado()))
-                .toList();
+        return prodAtual;
     }
 }

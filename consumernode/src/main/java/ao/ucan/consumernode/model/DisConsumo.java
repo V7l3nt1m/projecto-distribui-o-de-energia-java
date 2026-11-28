@@ -39,7 +39,7 @@ public class DisConsumo
     @DecimalMin("0.01")
     private BigDecimal potencia;
     @NotNull
-    private EstadoDisp estado = EstadoDisp.OFF;
+    private EstadoDisp estado = EstadoDisp.DESLIGADO;
     @Min(1)
     @Max(5)
     private Integer prioridade;

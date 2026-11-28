@@ -44,12 +44,6 @@ public class ProducaoController
         return service.getAllDevices();
     }
     
-    @GetMapping("/node/{id}")
-    public List<DisProducaoResponseDTO> findByNodeId(@PathVariable String id)
-    {
-        return service.getAllDevByNodeId(id);
-    }
-    
     @GetMapping("/{id}")
     public ResponseEntity<DisProducaoResponseDTO> buscarPorId(@PathVariable String id)
     {

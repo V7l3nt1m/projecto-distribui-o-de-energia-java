@@ -40,7 +40,7 @@ public class DisProducao
     @NotNull
     private BigDecimal prodAtual;
     @NotNull
-    private EstadoDisp estado = EstadoDisp.OFF;
+    private EstadoDisp estado = EstadoDisp.INACTIVO;
     
     @CreatedDate
     private Instant createdAt;

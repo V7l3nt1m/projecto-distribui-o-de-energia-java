@@ -41,12 +41,6 @@ public class StorageController
         return service.getAllDevices();
     }
     
-    @GetMapping("/node/{id}")
-    public List<DisStorageResponseDTO> findByNodeId(@PathVariable String id)
-    {
-        return service.getAllDevByNodeId(id);
-    }
-    
     @GetMapping("/{id}")
     public ResponseEntity<DisStorageResponseDTO> buscarPorId(@PathVariable String id)
     {

@@ -13,6 +13,7 @@ import ao.ucan.consumernode.dto.DisStorageResponseDTO;
 import java.util.List;
 import java.util.Optional;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
+import java.math.BigDecimal;
 /**
  *
  * @author pradopc
@@ -101,16 +102,91 @@ public class DisStorageService
                 .toList();
     }
     
-    public List<DisStorageResponseDTO> getAllDevByNodeId(String nodeId)
+    public BigDecimal calcularEnergyDispById(String id)
     {
-        List<DisStorage> findByNodeId = repository.findByNodeId(nodeId);
+        Optional<DisStorage> device = repository.findById(id);
+        if (device.isEmpty()) return null;
         
-        if (findByNodeId.isEmpty()) return null;
+        DisStorage storageDev = device.get();
         
-        return findByNodeId.stream()
-                .map(fnctn -> new DisStorageResponseDTO(fnctn.getId(), fnctn.getNodeId(),
-                        fnctn.getCapMax(), fnctn.getEnergArmazenada(), fnctn.getReservMin(),
-                        fnctn.getLimCarga(), fnctn.getLimDescarga()))
-                .toList();
+        BigDecimal energiaDisponivel = storageDev.getEnergArmazenada();
+        
+        return energiaDisponivel.subtract(storageDev.getReservMin()).max(BigDecimal.ZERO);
+    }
+    
+    public BigDecimal calcularAllEnergyDisp()
+    {
+        List<DisStorage> todosDevices = repository.findAll();
+        
+        BigDecimal energiaDisponivel = BigDecimal.ZERO;
+        
+        for (DisStorage device : todosDevices) 
+        {
+            BigDecimal energia = device.getEnergArmazenada()
+                .subtract(device.getReservMin())
+                .max(BigDecimal.ZERO);
+
+                energiaDisponivel = energiaDisponivel.add(energia);
+        }
+        
+        return energiaDisponivel;
+    }
+    
+    public BigDecimal calcularEspaceDispById(String id)
+    {
+        Optional<DisStorage> device = repository.findById(id);
+        if (device.isEmpty()) return null;
+        
+        DisStorage storageDev = device.get();
+        
+        BigDecimal espacoDisponivel = storageDev.getCapMax();
+        
+        return espacoDisponivel.subtract(storageDev.getEnergArmazenada()).max(BigDecimal.ZERO);
+    }
+    
+    public BigDecimal calcularAllEspaceDisp()
+    {
+        List<DisStorage> todosDevices = repository.findAll();
+        
+        BigDecimal espacoDisponivel = BigDecimal.ZERO;
+        
+        for (DisStorage device : todosDevices) 
+        {
+            BigDecimal espaco = device.getCapMax()
+                .subtract(device.getEnergArmazenada())
+                .max(BigDecimal.ZERO);
+
+                espacoDisponivel = espacoDisponivel.add(espaco);
+        }
+        
+        return espacoDisponivel;
+    }
+
+    public BigDecimal calcularPotenciaMaxCarga()
+    {
+        List<DisStorage> todosDevices = repository.findAll();
+        
+        BigDecimal potenciaMaxCarga = BigDecimal.ZERO;
+        
+        for (DisStorage todosDevice : todosDevices) 
+        {
+            potenciaMaxCarga = potenciaMaxCarga.add(todosDevice.getLimCarga());
+        }
+        
+        return potenciaMaxCarga;
+    }
+    
+    public BigDecimal calcularPotenciaMaxDescarga()
+    {
+        List<DisStorage> todosDevices = repository.findAll();
+        
+        BigDecimal potenciaMaxDescarga = BigDecimal.ZERO;
+        
+        for (DisStorage todosDevice : todosDevices) 
+        {
+            potenciaMaxDescarga = potenciaMaxDescarga.add(todosDevice.getLimDescarga());
+        }
+        
+        return potenciaMaxDescarga;
     }
 }

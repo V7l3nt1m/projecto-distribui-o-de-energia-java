@@ -10,5 +10,5 @@ package ao.ucan.consumernode.model;
  */
 public enum EstadoDisp 
 {
-    ON,OFF,ACTIVADO,INDISPONIVEL
+    LIGADO, DESLIGADO,ACTIVO,INACTIVO,INDISPONIVEL,DISPONIVEL
 }

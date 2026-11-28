@@ -43,12 +43,7 @@ public class ConsumoController
     {
         return service.getAllDevices();
     }
-    
-    @GetMapping("/node/{id}")
-    public List<DisConsumoResponseDTO> findByNodeId(@PathVariable String id)
-    {
-        return service.getAllDevByNodeId(id);
-    }
+   
     
     @GetMapping("/{id}")
     public ResponseEntity<DisConsumoResponseDTO> buscarPorId(@PathVariable String id)
@@ -95,4 +90,6 @@ public class ConsumoController
         
         return ResponseEntity.status(HttpStatus.OK).body(respostaDto);
     }
+    
+    
 }

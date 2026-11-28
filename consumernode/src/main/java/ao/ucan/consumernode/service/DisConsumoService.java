@@ -15,6 +15,11 @@ import ao.ucan.consumernode.dto.DispEstadoResponseDTO;
 import java.util.List;
 import java.util.Optional;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
+import ao.ucan.consumernode.model.EstadoDisp;
+import java.math.BigDecimal;
+import java.time.LocalTime;
+import java.util.Comparator;
+
 
 /**
  *
@@ -129,17 +134,76 @@ public class DisConsumoService
                 .toList();
     }
     
-    public List<DisConsumoResponseDTO> getAllDevByNodeId(String nodeId)
+    
+    public BigDecimal getConsumoAtual() {
+    BigDecimal consumoAtual = BigDecimal.ZERO;
+    LocalTime agora = LocalTime.now();
+
+    for (DisConsumo dispositivo : repository.findAll()) {
+        if (dispositivo.getEstado() == EstadoDisp.LIGADO
+            && dentroDoPerfil(agora, dispositivo.getPerfilUtilInicio(),
+                              dispositivo.getPerfilUtilFim())) {
+            consumoAtual = consumoAtual.add(dispositivo.getPotencia());
+        }
+    }
+    return consumoAtual;
+}
+    
+    private boolean dentroDoPerfil(LocalTime agora, LocalTime inicio, LocalTime fim) {
+    if (inicio == null || fim == null) return true;
+    if (inicio.equals(fim)) return true;
+    if (inicio.isBefore(fim)) {
+        return !agora.isBefore(inicio) && !agora.isAfter(fim);
+    }
+    return !agora.isBefore(inicio) || !agora.isAfter(fim);
+}
+    
+    public List<DisConsumo> getAllDevOrdPrioridade() //uso interno, crescente
     {
-        List<DisConsumo> findByNodeId = repository.findByNodeId(nodeId);
-        
-        if (findByNodeId.isEmpty()) return null;
-        
-        return findByNodeId.stream()
-                .map(fnctn -> new DisConsumoResponseDTO(fnctn.getId(), fnctn.getNodeId(), fnctn.getNome(),
-        fnctn.getPotencia(), fnctn.getEstado(), fnctn.getPrioridade(), fnctn.getPerfilUtilInicio(),
-        fnctn.getPerfilUtilFim()))
+        return repository.findAll()
+                .stream()
+                .sorted(Comparator.comparing(DisConsumo::getPrioridade))
                 .toList();
+    }
+    
+    public List<DisConsumo> listarDispositivosBaixaPrioridade() //uso interno
+    {
+        return repository.findAll()
+                .stream()
+                .filter(device -> device.getPrioridade() >= 4)
+                .filter(device -> device.getEstado() == EstadoDisp.LIGADO)
+                .sorted(Comparator.comparing(DisConsumo::getPrioridade).reversed())
+                .toList();
+    }
+    
+    public BigDecimal calcularConsumoReduzivel()
+    {
+        List<DisConsumo> listaDevicesPrioridade = listarDispositivosBaixaPrioridade();
+        BigDecimal somatorio = BigDecimal.ZERO;
+        
+        for (DisConsumo disConsumo : listaDevicesPrioridade) 
+        {
+            somatorio = somatorio.add(disConsumo.getPotencia());
+            
+        }
+        
+        return somatorio;
+    }
+    
+    
+    public DispEstadoResponseDTO desligarDevice(String id)
+    {
+        Optional<DisConsumo> device = repository.findById(id);
+        if (device.isEmpty()) return null;
+        
+        DisConsumo deviceConsumo = device.get();
+        
+        deviceConsumo.setEstado(EstadoDisp.DESLIGADO);
+        
+        repository.save(deviceConsumo);
+        
+        return new DispEstadoResponseDTO(deviceConsumo.getId(), deviceConsumo.getNodeId(), deviceConsumo.getNome(), deviceConsumo.getEstado());
+        
     }
     
     
