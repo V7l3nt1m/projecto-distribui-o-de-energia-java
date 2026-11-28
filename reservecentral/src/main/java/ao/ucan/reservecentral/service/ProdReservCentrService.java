@@ -1,5 +1,6 @@
 package ao.ucan.reservecentral.service;
 
+import ao.ucan.reservecentral.dto.EnergiaDispResponseDTO;
 import ao.ucan.reservecentral.dto.ProdReservCentralRequestDTO;
 import ao.ucan.reservecentral.dto.ProdReservCentralResponseDTO;
 import ao.ucan.reservecentral.model.ProdReservCentral;
@@ -56,12 +57,11 @@ public class ProdReservCentrService {
     }
 
    
-    public List<ProdReservCentralResponseDTO> pegarTodos() {
-        List<ProdReservCentral> todos = repository.findAll();
+    public ProdReservCentralResponseDTO dadosCentral() 
+    {
+        ProdReservCentral dados = repository.findAll().getFirst();
 
-        return todos.stream()
-                .map(this::toResponse)
-                .toList();
+        return toResponse(dados);
     }
 
     private void validar(ProdReservCentralRequestDTO dto) {
@@ -87,7 +87,7 @@ public class ProdReservCentrService {
         }
     }
 
-    private ProdReservCentralResponseDTO toResponse(ProdReservCentral e) {
+    public ProdReservCentralResponseDTO toResponse(ProdReservCentral e) {
         return new ProdReservCentralResponseDTO(
                 e.getId(),
                 e.getCapProd(),
@@ -97,5 +97,16 @@ public class ProdReservCentrService {
                 e.getReservaMin(),
                 e.getLimitFornecimento()
         );
+    }
+    
+    public EnergiaDispResponseDTO energiaDisponivel()
+    {
+        ProdReservCentral dados = repository.findAll().getFirst();
+        
+        BigDecimal energiaDisponivel = dados.getEnergiaArmaz().subtract(dados.getReservaMin()).max(BigDecimal.ZERO); //valor atual da bateria en cima da reserva
+        energiaDisponivel = energiaDisponivel.add(dados.getProdAtual()); // SOMANdo com a producao atual
+        energiaDisponivel = energiaDisponivel.min(dados.getLimitFornecimento()).max(BigDecimal.ZERO); //maximo que ela pode dar
+        
+        return new EnergiaDispResponseDTO(energiaDisponivel);
     }
 }

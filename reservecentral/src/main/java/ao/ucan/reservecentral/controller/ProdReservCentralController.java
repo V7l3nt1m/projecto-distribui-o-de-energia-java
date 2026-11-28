@@ -1,5 +1,6 @@
 package ao.ucan.reservecentral.controller;
 
+import ao.ucan.reservecentral.dto.EnergiaDispResponseDTO;
 import ao.ucan.reservecentral.dto.ProdReservCentralRequestDTO;
 import ao.ucan.reservecentral.dto.ProdReservCentralResponseDTO;
 import ao.ucan.reservecentral.service.ProdReservCentrService;
@@ -38,8 +39,18 @@ public class ProdReservCentralController {
     }
 
     @GetMapping
-    public List<ProdReservCentralResponseDTO> getAll() 
+    public ResponseEntity<ProdReservCentralResponseDTO> dadosCentral() 
     {
-        return service.pegarTodos();
+        ProdReservCentralResponseDTO resp = service.dadosCentral();
+        
+        return ResponseEntity.ok(resp);
+    }
+    
+    @GetMapping("/energia")
+    public ResponseEntity<EnergiaDispResponseDTO> energiaDisponivell() 
+    {
+        EnergiaDispResponseDTO resp = service.energiaDisponivel();
+        
+        return ResponseEntity.ok(resp);
     }
 }
