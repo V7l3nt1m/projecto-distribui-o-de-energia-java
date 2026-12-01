@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ProdReservCentrService {
 
     private final ProdReservCentralRepository repository;
@@ -108,5 +110,14 @@ public class ProdReservCentrService {
         energiaDisponivel = energiaDisponivel.min(dados.getLimitFornecimento()).max(BigDecimal.ZERO); //maximo que ela pode dar
         
         return new EnergiaDispResponseDTO(energiaDisponivel);
+    }
+    
+    public void debitar(BigDecimal kwh) 
+    {
+        ProdReservCentral c = repository.findAll().getFirst();
+        BigDecimal nova = c.getEnergiaArmaz().subtract(kwh).max(BigDecimal.ZERO);
+        c.setEnergiaArmaz(nova);
+        repository.save(c);
+        log.info("Central debitou {} kWh. Energia restante: {} kWh", kwh, nova);
     }
 }

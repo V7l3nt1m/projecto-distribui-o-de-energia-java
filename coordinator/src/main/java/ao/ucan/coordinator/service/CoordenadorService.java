@@ -126,4 +126,12 @@ public class CoordenadorService
                 EstadoNode::getDeficitPorPrioridade
             ));
     }
+    
+    public void registarHeartbeat(String nodeId) {
+    EstadoNode node = nodes.get(nodeId);
+    if (node != null) {
+        node.setUltimoSinal(Instant.now());
+        node.setVivo(true);
+    }
+}
 }

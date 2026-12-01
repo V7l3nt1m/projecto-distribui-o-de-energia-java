@@ -1,0 +1,169 @@
+package ao.ucan.coordinator.service;
+
+import ao.ucan.coordinator.dto.EventTransport;
+import ao.ucan.coordinator.dto.TipoEvento;
+import ao.ucan.coordinator.model.EstadoNode;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class KafkaConsService {
+
+    private final CoordenadorService coordenadorService;
+    private final RequisicaoService requisicaoService;
+    private final Set<String> eventIdsProcessados = ConcurrentHashMap.newKeySet();
+    private static final String TOPIC = "energia.events";
+
+    @KafkaListener(topics = TOPIC, groupId = "coordinator")
+    public void onEvent(EventTransport evt) {
+        // Deduplicação
+        if (!eventIdsProcessados.add(evt.getEventId())) {
+            log.debug("Evento duplicado ignorado: {}", evt.getEventId());
+            return;
+        }
+
+        log.info("Evento recebido: {} de {}", evt.getTipo(), evt.getSourceNodeId());
+
+        switch (evt.getTipo()) {
+            case ENERGY_NODE_ONLINE -> onNodeOnline(evt);
+            case ENERGY_NODE_HEARTBEAT -> onHeartbeat(evt);
+            case ENERGY_SURPLUS_DETECTED -> onSurplus(evt);
+            case ENERGY_DEFICIT_DETECTED -> onDeficit(evt);
+            case ENERGY_STORAGE_UPDATED -> onStorageUpdated(evt);
+            case ENERGY_OFFER_CREATED -> requisicaoService.onOffer(evt);
+            default -> log.debug("Tipo ignorado: {}", evt.getTipo());
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // NODE ONLINE
+    // ─────────────────────────────────────────────────────────────
+    private void onNodeOnline(EventTransport evt) {
+        String nodeId = evt.getSourceNodeId();
+        EstadoNode node = coordenadorService.getNodeByNodeId(nodeId);
+
+        if (node == null) {
+            node = EstadoNode.builder()
+                .nodeId(nodeId)
+                .nome((String) evt.getDados().getOrDefault("nome", nodeId))
+                .vivo(true)
+                .ultimoSinal(Instant.now())
+                .build();
+        } else {
+            node.setVivo(true);
+            node.setUltimoSinal(Instant.now());
+        }
+
+        coordenadorService.registarOuActualizar(node);
+        log.info("Nó ONLINE: {}", nodeId);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // HEARTBEAT
+    // ─────────────────────────────────────────────────────────────
+    private void onHeartbeat(EventTransport evt) {
+        coordenadorService.registarHeartbeat(evt.getSourceNodeId());
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // SURPLUS
+    // ─────────────────────────────────────────────────────────────
+    private void onSurplus(EventTransport evt) {
+        String nodeId = evt.getSourceNodeId();
+        EstadoNode node = obterOuCriar(nodeId);
+
+        node.setProducaoKwh(toBigDecimal(evt.getDados().get("producaoKwh")));
+        node.setConsumoKwh(toBigDecimal(evt.getDados().get("consumoKwh")));
+        node.setQtdExcedentekwh(toBigDecimal(evt.getDados().get("qtdExcedentekwh")));
+        node.setQtdDeficitKwh(BigDecimal.ZERO);
+        node.setDeficitPorPrioridade(new TreeMap<>());
+        actualizarBaterias(node, evt.getDados());
+        node.setUltimoSinal(Instant.now());
+        node.setVivo(true);
+
+        coordenadorService.registarOuActualizar(node);
+        log.info("Surplus de {}: {} kWh", nodeId, node.getQtdExcedentekwh());
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // DEFICIT
+    // ─────────────────────────────────────────────────────────────
+    private void onDeficit(EventTransport evt) {
+        String nodeId = evt.getSourceNodeId();
+        EstadoNode node = obterOuCriar(nodeId);
+
+        node.setProducaoKwh(toBigDecimal(evt.getDados().get("producaoKwh")));
+        node.setConsumoKwh(toBigDecimal(evt.getDados().get("consumoKwh")));
+        node.setQtdDeficitKwh(toBigDecimal(evt.getDados().get("qtdDeficitKwh")));
+        node.setQtdExcedentekwh(BigDecimal.ZERO);
+
+        // Decomposição por prioridade
+        Object dp = evt.getDados().get("deficitPorPrioridade");
+        if (dp instanceof Map<?, ?> map) {
+            Map<Integer, BigDecimal> novo = new TreeMap<>();
+            map.forEach((k, v) ->
+                novo.put(Integer.parseInt(k.toString()), toBigDecimal(v)));
+            node.setDeficitPorPrioridade(novo);
+        }
+
+        actualizarBaterias(node, evt.getDados());
+        node.setUltimoSinal(Instant.now());
+        node.setVivo(true);
+
+        coordenadorService.registarOuActualizar(node);
+        log.info("Deficit de {}: {} kWh | por prioridade: {}",
+                nodeId, node.getQtdDeficitKwh(), node.getDeficitPorPrioridade());
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // STORAGE UPDATED
+    // ─────────────────────────────────────────────────────────────
+    private void onStorageUpdated(EventTransport evt) {
+        String nodeId = evt.getSourceNodeId();
+        EstadoNode node = obterOuCriar(nodeId);
+
+        actualizarBaterias(node, evt.getDados());
+        node.setUltimoSinal(Instant.now());
+
+        coordenadorService.registarOuActualizar(node);
+        log.info("Storage de {}: {} kWh disponíveis", nodeId, node.getEnergiaDisponivelBatKwh());
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Helpers privados
+    // ─────────────────────────────────────────────────────────────
+    private void actualizarBaterias(EstadoNode node, Map<String, Object> p) {
+        if (p.containsKey("energiaDisponivelBatKwh"))
+            node.setEnergiaDisponivelBatKwh(toBigDecimal(p.get("energiaDisponivelBatKwh")));
+        if (p.containsKey("espacoDisponivelBatKwh"))
+            node.setEspacoDisponivelBatKwh(toBigDecimal(p.get("espacoDisponivelBatKwh")));
+        if (p.containsKey("potenciaMaxCarga"))
+            node.setPotenciaMaxCarga(toBigDecimal(p.get("potenciaMaxCarga")));
+        if (p.containsKey("potenciaMaxDescarga"))
+            node.setPotenciaMaxDescarga(toBigDecimal(p.get("potenciaMaxDescarga")));
+    }
+
+    private EstadoNode obterOuCriar(String nodeId) {
+        EstadoNode node = coordenadorService.getNodeByNodeId(nodeId);
+        if (node == null) {
+            node = EstadoNode.builder().nodeId(nodeId).build();
+        }
+        return node;
+    }
+
+    private BigDecimal toBigDecimal(Object o) {
+        if (o == null) return BigDecimal.ZERO;
+        if (o instanceof BigDecimal bd) return bd;
+        return new BigDecimal(o.toString());
+    }
+}

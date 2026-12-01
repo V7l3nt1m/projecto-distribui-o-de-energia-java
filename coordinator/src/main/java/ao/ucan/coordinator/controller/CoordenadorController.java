@@ -4,7 +4,9 @@
  */
 package ao.ucan.coordinator.controller;
 
+import ao.ucan.coordinator.dto.ResultadoGlobalDTO;
 import ao.ucan.coordinator.model.EstadoNode;
+import ao.ucan.coordinator.service.AllocationService;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ao.ucan.coordinator.service.CoordenadorService;
@@ -22,10 +24,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 public class CoordenadorController 
 {
     private final CoordenadorService coordenadorService;
+    private final AllocationService allocationService;  
     
-    public CoordenadorController(CoordenadorService coordenadorService)
+    public CoordenadorController(CoordenadorService coordenadorService, AllocationService allocationService)
     {
         this.coordenadorService = coordenadorService;
+        this.allocationService = allocationService;
     }
     
     @PostMapping("/simular")
@@ -38,6 +42,9 @@ public class CoordenadorController
     public Map<String, EstadoNode> todos() {
         return coordenadorService.todosNodes();
     }
+    
+    @GetMapping("/alocacao")                              // NOVO
+    public ResultadoGlobalDTO alocacao() { return allocationService.alocar(); }
     
     @GetMapping("/somaExcedentes")
     public Map<String, BigDecimal> totalExc() 
