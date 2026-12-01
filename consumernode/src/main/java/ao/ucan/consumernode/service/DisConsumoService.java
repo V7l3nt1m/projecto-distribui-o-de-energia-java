@@ -19,6 +19,8 @@ import ao.ucan.consumernode.model.EstadoDisp;
 import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.Comparator;
+import org.springframework.context.ApplicationEventPublisher;
+import ao.ucan.consumernode.event.DispositivoAlteradoEvent;
 
 
 /**
@@ -31,8 +33,8 @@ public class DisConsumoService
 {
     
     private final DisConsumoRepository repository;
-    private final AppPropertiesConfig appProp;
-    
+    private final AppPropertiesConfig appProp;    
+    private final ApplicationEventPublisher publisher;
     
     public DisConsumoResponseDTO salvar(DisConsumoRequestDTO dto)
     {
@@ -45,6 +47,10 @@ public class DisConsumoService
        modelConsumo.setPerfilUtilFim(dto.getPerfilUtilFim());
        
        DisConsumo consumoSalvo = repository.save(modelConsumo);
+       
+       publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.CONSUMO));
+       
+       
        
        return new DisConsumoResponseDTO(consumoSalvo.getId(), consumoSalvo.getNodeId(),
                consumoSalvo.getNome(),consumoSalvo.getPotencia(),
@@ -60,6 +66,7 @@ public class DisConsumoService
         if(dispExists)
         {
             repository.deleteById(id);
+            publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.CONSUMO));
             return true;
         }
         
@@ -85,6 +92,9 @@ public class DisConsumoService
         
         repository.save(dispositivoObtido);
         
+        publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.CONSUMO));
+
+        
         return new DisConsumoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(), dispositivoObtido.getNome(),
         dispositivoObtido.getPotencia(), dispositivoObtido.getEstado(), dispositivoObtido.getPrioridade(), dispositivoObtido.getPerfilUtilInicio(),
         dispositivoObtido.getPerfilUtilFim());
@@ -104,6 +114,9 @@ public class DisConsumoService
         dispositivoObtido.setEstado(dto.getEstado());
         
         repository.save(dispositivoObtido);
+               
+        publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.CONSUMO));
+
         
         return new DispEstadoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(), dispositivoObtido.getNome(), 
                 dispositivoObtido.getEstado());
@@ -201,6 +214,8 @@ public class DisConsumoService
         deviceConsumo.setEstado(EstadoDisp.DESLIGADO);
         
         repository.save(deviceConsumo);
+        publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.CONSUMO));
+
         
         return new DispEstadoResponseDTO(deviceConsumo.getId(), deviceConsumo.getNodeId(), deviceConsumo.getNome(), deviceConsumo.getEstado());
         

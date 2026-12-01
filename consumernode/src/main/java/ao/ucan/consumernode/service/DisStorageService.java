@@ -13,7 +13,9 @@ import ao.ucan.consumernode.dto.DisStorageResponseDTO;
 import java.util.List;
 import java.util.Optional;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
+import ao.ucan.consumernode.event.DispositivoAlteradoEvent;
 import java.math.BigDecimal;
+import org.springframework.context.ApplicationEventPublisher;
 /**
  *
  * @author pradopc
@@ -24,6 +26,7 @@ public class DisStorageService
 {
     private final DisStorageRepository repository;
     private final AppPropertiesConfig appProp;
+    private final ApplicationEventPublisher publisher;
     
     public DisStorageResponseDTO salvar(DisStorageRequestDTO dto)
     {
@@ -36,6 +39,8 @@ public class DisStorageService
        modelStorage.setLimDescarga(dto.getLimDescarga());
        
        DisStorage storageSalvo = repository.save(modelStorage);
+       publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.STORAGE));
+
        
        return new DisStorageResponseDTO(storageSalvo.getId(), storageSalvo.getNodeId(),
                storageSalvo.getCapMax(), storageSalvo.getEnergArmazenada(),
@@ -50,6 +55,7 @@ public class DisStorageService
         if(dispExists)
         {
             repository.deleteById(id);
+       publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.STORAGE));
             return true;
         }
         
@@ -71,6 +77,7 @@ public class DisStorageService
         dispositivoObtido.setLimDescarga(dto.getLimDescarga());
         
         repository.save(dispositivoObtido);
+       publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.STORAGE));
         
         return new DisStorageResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
                 dispositivoObtido.getCapMax(), dispositivoObtido.getEnergArmazenada(),

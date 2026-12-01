@@ -15,8 +15,10 @@ import ao.ucan.consumernode.dto.DispEstadoResponseDTO;
 import java.util.List;
 import java.util.Optional;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
+import ao.ucan.consumernode.event.DispositivoAlteradoEvent;
 import ao.ucan.consumernode.model.EstadoDisp;
 import java.math.BigDecimal;
+import org.springframework.context.ApplicationEventPublisher;
 /**
  *
  * @author pradopc
@@ -27,6 +29,7 @@ public class DisProducaoService
 {
     private final DisProducaoRepository repository;
     private final AppPropertiesConfig appProp;
+    private final ApplicationEventPublisher publisher;
     
     public DisProducaoResponseDTO salvar(DisProducaoRequestDTO dto)
     {
@@ -37,6 +40,8 @@ public class DisProducaoService
        modelProducao.setProdAtual(dto.getProdAtual());
        
        DisProducao producaoSalvo = repository.save(modelProducao);
+       publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.CONSUMO));
+
        
        return new DisProducaoResponseDTO(producaoSalvo.getId(), producaoSalvo.getNodeId(),
                producaoSalvo.getNome(), producaoSalvo.getCapacidade(),
@@ -50,6 +55,8 @@ public class DisProducaoService
         if(dispExists)
         {
             repository.deleteById(id);
+            publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.PRODUCAO));
+
             return true;
         }
         
@@ -69,6 +76,8 @@ public class DisProducaoService
         dispositivoObtido.setProdAtual(dto.getProdAtual());
         
         repository.save(dispositivoObtido);
+        publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.PRODUCAO));
+
         
         return new DisProducaoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
                 dispositivoObtido.getNome(), dispositivoObtido.getCapacidade(),
@@ -86,6 +95,8 @@ public class DisProducaoService
         dispositivoObtido.setEstado(dto.getEstado());
         
         repository.save(dispositivoObtido);
+        publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.PRODUCAO));
+
         
         return new DispEstadoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
                 dispositivoObtido.getNome(), dispositivoObtido.getEstado());

@@ -23,15 +23,15 @@ import lombok.NoArgsConstructor;
 public class SituaoEnergeticaResponseDTO 
 {
     private String nodeId;
-    private BigDecimal producaoKWPH;
-    private BigDecimal consumoKWPH;
-    private BigDecimal balanco;
-    private SituacaoEnergetica situacaoEnergetica;
-    private BigDecimal exdecentKwh;
-    private BigDecimal deficitkwh;
-    private Map<Integer, BigDecimal> deficitByPriority; //deficit por priodade em formato map ou json
-    private BigDecimal energiaDisponivel;
-    private BigDecimal espacoDisponivel;
+    private BigDecimal producaoKwh;          // ← era producaoKWPH
+    private BigDecimal consumoKwh;           // ← era consumoKWPH
+    private BigDecimal balanco;              // ← manter (útil para o Node)
+    private SituacaoEnergetica situacaoEnergetica;  // ← manter
+    private BigDecimal qtdExcedentekwh;      // ← era exdecentKwh
+    private BigDecimal qtdDeficitKwh;        // ← era deficitkwh
+    private Map<Integer, BigDecimal> deficitPorPrioridade;  // ← era deficitByPriority
+    private BigDecimal energiaDisponivelBatKwh;  // ← era energiaDisponivel
+    private BigDecimal espacoDisponivelBatKwh;   // ← era espacoDisponivel
     private BigDecimal potenciaMaxCarga;
     private BigDecimal potenciaMaxDescarga;
 }

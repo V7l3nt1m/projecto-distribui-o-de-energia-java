@@ -10,12 +10,16 @@ import ao.ucan.consumernode.dto.SituaoEnergeticaResponseDTO;
 import ao.ucan.consumernode.model.SituacaoEnergetica;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
 import ao.ucan.consumernode.dto.TodosDevicesNodeResponseDTO;
+import ao.ucan.consumernode.event.DispositivoAlteradoEvent;
 import ao.ucan.consumernode.model.EstadoDisp;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 /**
  *
@@ -23,12 +27,33 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class BalancoService 
 {
     private final DisConsumoService disConsumoService;
     private final DisProducaoService disProducaoService;
     private final DisStorageService disStorageService;
     private final AppPropertiesConfig appPropriedades;
+    private final KafkaConsService kafkaConsService;
+    
+    @EventListener
+    public void aoAlterarDispositivo(DispositivoAlteradoEvent event)
+    {
+        try {
+            if (event.tipo() == DispositivoAlteradoEvent.TipoDispositivoAlterado.STORAGE) 
+            {
+                publicarStorageUpdate();
+            }
+            else
+            {
+                publicarEstadoEnergetico();
+            }
+        } catch (Exception e) 
+        {
+            log.error("Falha ao publicar evento Kafka após alteração de dispositivo no node {}",
+                    appPropriedades.getNodeId(), e);
+        }
+    }
     
     public SituaoEnergeticaResponseDTO balancoAtualNode() {
         BigDecimal producao = disProducaoService.getProducaoAtual();
@@ -47,15 +72,15 @@ public class BalancoService
 
         return SituaoEnergeticaResponseDTO.builder()
             .nodeId(appPropriedades.getNodeId())
-            .producaoKWPH(producao)
-            .consumoKWPH(consumo)
+            .producaoKwh(producao)
+            .consumoKwh(consumo)
             .balanco(balanco)
             .situacaoEnergetica(situacao)
-            .exdecentKwh(balanco.signum() > 0 ? balanco : BigDecimal.ZERO)
-            .deficitkwh(balanco.signum() < 0 ? balanco.negate() : BigDecimal.ZERO)
-            .deficitByPriority(deficitByPriority)
-            .energiaDisponivel(disStorageService.calcularAllEnergyDisp())
-            .espacoDisponivel(disStorageService.calcularAllEspaceDisp())
+            .qtdExcedentekwh(balanco.signum() > 0 ? balanco : BigDecimal.ZERO)
+            .qtdDeficitKwh(balanco.signum() < 0 ? balanco.negate() : BigDecimal.ZERO)
+            .deficitPorPrioridade(deficitByPriority)
+            .energiaDisponivelBatKwh(disStorageService.calcularAllEnergyDisp())
+            .espacoDisponivelBatKwh(disStorageService.calcularAllEspaceDisp())
             .potenciaMaxCarga(disStorageService.calcularPotenciaMaxCarga())
             .potenciaMaxDescarga(disStorageService.calcularPotenciaMaxDescarga())
             .build();
@@ -100,6 +125,33 @@ public class BalancoService
                 .producaoDevices(disProducaoService.getAllDevices())
                 .storageDevices(disStorageService.getAllDevices())
                 .build();
+    }
+    
+    //kafka
+    @Scheduled(fixedRate = 5000)
+    public void hearbeat()
+    {
+        kafkaConsService.publicarHeartBeat();
+    }
+    
+    public void publicarEstadoEnergetico()
+    {
+        SituaoEnergeticaResponseDTO balanco = balancoAtualNode();
+        
+        if (balanco.getSituacaoEnergetica() == SituacaoEnergetica.EXCEDENTE) 
+        {
+            kafkaConsService.publicarExcedente(balanco);
+        }
+        else if(balanco.getSituacaoEnergetica() == SituacaoEnergetica.DEFICE)
+        {
+            kafkaConsService.publicarDeficit(balanco);
+        }
+    }
+    
+    public void publicarStorageUpdate()
+    {
+        SituaoEnergeticaResponseDTO balanco = balancoAtualNode();
+        kafkaConsService.publicarStorageActualizacao(balanco);
     }
    
    
