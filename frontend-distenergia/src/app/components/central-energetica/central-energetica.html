@@ -1,1 +1,56 @@
-<p>central-energetica works!</p>
+<div class="page" id="page-central">
+      <div class="page-header">
+        <div class="page-icon" style="background:#f0fdf4">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" style="width:26px;height:26px"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+        </div>
+        <div>
+          <div class="page-title">Central Energética</div>
+          <div class="page-subtitle">Produção e reserva central da comunidade</div>
+        </div>
+      </div>
+      <div class="content">
+        <div class="grid-3">
+          <div class="stat-card">
+            <div class="stat-label"><svg viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>Capacidade de Produção</div>
+            <div class="stat-value" style="color:var(--green-mid)">50 kW</div>
+            <div class="stat-sub">potência máxima</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label"><svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>Produção Actual</div>
+            <div class="stat-value" style="color:var(--blue)" id="central-prod">12 kW</div>
+            <div class="stat-sub">intervalo actual</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label"><svg viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" stroke-width="2"><rect x="1" y="6" width="22" height="12" rx="2"/></svg>Energia Armazenada</div>
+            <div class="stat-value" style="color:var(--purple)" id="central-stored">85 kWh</div>
+            <div class="stat-sub">de 100 kWh máx.</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Parâmetros da Central</div>
+              <button class="btn btn-ghost btn-sm" onclick="openModal('modal-edit-central')">Editar</button>
+            </div>
+            <div class="card-body">
+              <div class="detail-row"><span class="label">Cap. de Produção</span><span>50 kW</span></div>
+              <div class="detail-row"><span class="label">Cap. de Armazenamento</span><span>100 kWh</span></div>
+              <div class="detail-row"><span class="label">Reserva Mínima</span><span>10 kWh</span></div>
+              <div class="detail-row"><span class="label">Limite de Fornecimento</span><span>40 kW</span></div>
+              <div class="detail-row"><span class="label">Estado</span><span class="badge badge-green"><span class="dot"></span> Online</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Nível de Armazenamento</div></div>
+            <div class="card-body">
+              <div style="margin-bottom:10px;display:flex;justify-content:space-between;font-size:13px;">
+                <span>85 kWh</span><span style="color:var(--text-muted)">100 kWh</span>
+              </div>
+              <div class="prog-bar"><div class="prog-fill" style="width:85%;background:var(--green)"></div></div>
+              <div style="margin-top:8px;font-size:12px;color:var(--text-muted)">Reserva mínima: 10 kWh</div>
+              <div style="margin-top:16px;" class="detail-row"><span class="label">Energia disponível</span><span style="font-weight:600;color:var(--green-mid)">75 kWh</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>

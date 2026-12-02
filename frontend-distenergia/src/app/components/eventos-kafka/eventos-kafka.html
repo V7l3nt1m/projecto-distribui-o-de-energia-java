@@ -1,1 +1,41 @@
-<p>eventos-kafka works!</p>
+<div class="page" id="page-eventos">
+      <div class="page-header">
+        <div class="page-icon" style="background:#fef3c7">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" style="width:26px;height:26px"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        </div>
+        <div>
+          <div class="page-title">Eventos Kafka</div>
+          <div class="page-subtitle">Histórico de mensagens trocadas entre os componentes</div>
+        </div>
+      </div>
+      <div class="content">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Fluxo de Eventos</div>
+            <div style="display:flex;gap:8px;">
+              <select class="form-select" style="font-size:12px;padding:4px 8px;" onchange="filterEvents(this.value)">
+                <option value="">Todos os tipos</option>
+                <option>ENERGY_PRODUCTION_UPDATED</option>
+                <option>ENERGY_CONSUMPTION_UPDATED</option>
+                <option>ENERGY_SURPLUS_DETECTED</option>
+                <option>ENERGY_DEFICIT_DETECTED</option>
+                <option>ENERGY_ALLOCATION_CONFIRMED</option>
+                <option>ENERGY_NODE_UNAVAILABLE</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="events-table">
+              <thead><tr>
+                <th>Hora</th>
+                <th>Tipo de Evento</th>
+                <th>Origem</th>
+                <th>Descrição</th>
+                <th>Estado</th>
+              </tr></thead>
+              <tbody id="events-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
