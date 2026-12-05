@@ -28,12 +28,12 @@ public class ProdReservCentrService {
         validar(dto);
 
         ProdReservCentral model = new ProdReservCentral();
-        model.setCapProd(dto.getCapProd());
-        model.setCapStorage(dto.getCapStorage());
-        model.setProdAtual(dto.getProdAtual());
-        model.setEnergiaArmaz(dto.getEnergiaArmaz());
-        model.setReservaMin(dto.getReservaMin());
-        model.setLimitFornecimento(dto.getLimitFornecimento());
+        model.setCapProd(dto.capProd());
+        model.setCapStorage(dto.capStorage());
+        model.setProdAtual(dto.prodAtual());
+        model.setEnergiaArmaz(dto.energiaArmaz());
+        model.setReservaMin(dto.reservaMin());
+        model.setLimitFornecimento(dto.limitFornecimento());
 
         ProdReservCentral salvo = repository.save(model);
         return toResponse(salvo);
@@ -47,12 +47,12 @@ public class ProdReservCentrService {
         validar(dto);
 
         ProdReservCentral obtido = central.get();
-        obtido.setCapProd(dto.getCapProd());
-        obtido.setCapStorage(dto.getCapStorage());
-        obtido.setProdAtual(dto.getProdAtual());
-        obtido.setEnergiaArmaz(dto.getEnergiaArmaz());
-        obtido.setReservaMin(dto.getReservaMin());
-        obtido.setLimitFornecimento(dto.getLimitFornecimento());
+        obtido.setCapProd(dto.capProd());
+        obtido.setCapStorage(dto.capStorage());
+        obtido.setProdAtual(dto.prodAtual());
+        obtido.setEnergiaArmaz(dto.energiaArmaz());
+        obtido.setReservaMin(dto.reservaMin());
+        obtido.setLimitFornecimento(dto.limitFornecimento());
 
         repository.save(obtido);
         return toResponse(obtido);
@@ -67,25 +67,25 @@ public class ProdReservCentrService {
     }
 
     private void validar(ProdReservCentralRequestDTO dto) {
-        if (dto.getEnergiaArmaz().compareTo(dto.getCapStorage()) > 0) {
+        if (dto.energiaArmaz().compareTo(dto.capStorage()) > 0) {
             throw new IllegalArgumentException(
-                    "energiaArmaz (" + dto.getEnergiaArmaz()
-                    + ") não pode exceder capStorage (" + dto.getCapStorage() + ")");
+                    "energiaArmaz (" + dto.energiaArmaz()
+                    + ") não pode exceder capStorage (" + dto.capStorage()+ ")");
         }
-        if (dto.getEnergiaArmaz().compareTo(dto.getReservaMin()) < 0) {
+        if (dto.energiaArmaz().compareTo(dto.reservaMin()) < 0) {
             throw new IllegalArgumentException(
-                    "energiaArmaz (" + dto.getEnergiaArmaz()
-                    + ") não pode ser inferior à reservaMin (" + dto.getReservaMin() + ")");
+                    "energiaArmaz (" + dto.energiaArmaz()
+                    + ") não pode ser inferior à reservaMin (" + dto.reservaMin()+ ")");
         }
-        if (dto.getProdAtual().compareTo(dto.getCapProd()) > 0) {
+        if (dto.prodAtual().compareTo(dto.capProd()) > 0) {
             throw new IllegalArgumentException(
-                    "prodAtual (" + dto.getProdAtual()
-                    + ") não pode exceder capProd (" + dto.getCapProd() + ")");
+                    "prodAtual (" + dto.prodAtual()
+                    + ") não pode exceder capProd (" + dto.capProd()+ ")");
         }
-        if (dto.getReservaMin().compareTo(dto.getCapStorage()) > 0) {
+        if (dto.reservaMin().compareTo(dto.capStorage()) > 0) {
             throw new IllegalArgumentException(
-                    "reservaMin (" + dto.getReservaMin()
-                    + ") não pode exceder capStorage (" + dto.getCapStorage() + ")");
+                    "reservaMin (" + dto.reservaMin()
+                    + ") não pode exceder capStorage (" + dto.capStorage()+ ")");
         }
     }
 

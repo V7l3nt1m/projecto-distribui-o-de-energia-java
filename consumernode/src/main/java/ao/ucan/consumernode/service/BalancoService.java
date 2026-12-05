@@ -6,14 +6,17 @@ package ao.ucan.consumernode.service;
 
 import lombok.RequiredArgsConstructor;
 import java.math.BigDecimal;
-import ao.ucan.consumernode.dto.SituaoEnergeticaResponseDTO;
+import ao.ucan.consumernode.dto.SituacaoEnergeticaResponseDTO;
 import ao.ucan.consumernode.model.SituacaoEnergetica;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
+import ao.ucan.consumernode.dto.DisConsumoResponseDTO;
 import ao.ucan.consumernode.dto.TodosDevicesNodeResponseDTO;
 import ao.ucan.consumernode.event.DispositivoAlteradoEvent;
-import ao.ucan.consumernode.model.EstadoDisp;
+import ao.ucan.consumernode.model.DisConsumo;
+import ao.ucan.consumernode.model.EstadoConsumo;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -35,6 +38,11 @@ public class BalancoService
     private final DisStorageService disStorageService;
     private final AppPropertiesConfig appPropriedades;
     private final KafkaConsService kafkaConsService;
+    private static final BigDecimal INTERVALO_HORAS = BigDecimal.ONE;   // 1 hora
+    /*
+    Porquê 1 hora? Porque o heartbeat é a cada 5s, mas o balanço é calculado em intervalos de 
+    1 hora (para os valores serem comparáveis). Se quiseres, podes usar 15 minutos (0.25 horas) ou outro intervalo.
+    */
     
     @EventListener
     public void aoAlterarDispositivo(DispositivoAlteradoEvent event)
@@ -55,49 +63,64 @@ public class BalancoService
         }
     }
     
-    public SituaoEnergeticaResponseDTO balancoAtualNode() {
-        BigDecimal producao = disProducaoService.getProducaoAtual();
-        BigDecimal consumo = disConsumoService.getConsumoAtual();
-        BigDecimal balanco = producao.subtract(consumo);
+    public SituacaoEnergeticaResponseDTO balancoAtualNode() {
+     BigDecimal producaoKwh = disProducaoService.getProducaoAtualKwh(INTERVALO_HORAS);
+    BigDecimal consumoKwh = disConsumoService.getConsumoAtualKwh(INTERVALO_HORAS);
+    BigDecimal balancoKwh = producaoKwh.subtract(consumoKwh);
 
-        SituacaoEnergetica situacao = SituacaoEnergetica.EQUILIBRIO;
-        if (balanco.signum() > 0) situacao = SituacaoEnergetica.EXCEDENTE;
-        if (balanco.signum() < 0) situacao = SituacaoEnergetica.DEFICE;
+    SituacaoEnergetica situacao = SituacaoEnergetica.EQUILIBRIO;
+    if (balancoKwh.signum() > 0) situacao = SituacaoEnergetica.EXCEDENTE;
+    if (balancoKwh.signum() < 0) situacao = SituacaoEnergetica.DEFICE;
 
-        // NOVO: decomposição do défice por prioridade
-        Map<Integer, BigDecimal> deficitByPriority = new TreeMap<>();
-        if (situacao == SituacaoEnergetica.DEFICE) {
-            deficitByPriority = calcularDeficitPorPrioridade();
-        }
+    // Défice real = consumo - produção (positivo)
+    BigDecimal deficitReal = balancoKwh.signum() < 0 ? balancoKwh.negate() : BigDecimal.ZERO;
 
-        return SituaoEnergeticaResponseDTO.builder()
-            .nodeId(appPropriedades.getNodeId())
-            .producaoKwh(producao)
-            .consumoKwh(consumo)
-            .balanco(balanco)
-            .situacaoEnergetica(situacao)
-            .qtdExcedentekwh(balanco.signum() > 0 ? balanco : BigDecimal.ZERO)
-            .qtdDeficitKwh(balanco.signum() < 0 ? balanco.negate() : BigDecimal.ZERO)
-            .deficitPorPrioridade(deficitByPriority)
-            .energiaDisponivelBatKwh(disStorageService.calcularAllEnergyDisp())
-            .espacoDisponivelBatKwh(disStorageService.calcularAllEspaceDisp())
-            .potenciaMaxCarga(disStorageService.calcularPotenciaMaxCarga())
-            .potenciaMaxDescarga(disStorageService.calcularPotenciaMaxDescarga())
-            .build();
+    // Decomposição do défice por prioridade (só se houver défice)
+    Map<Integer, BigDecimal> deficitByPriority = new TreeMap<>();
+    if (situacao == SituacaoEnergetica.DEFICE) {
+        deficitByPriority = calcularDeficitPorPrioridade(deficitReal);   // ← passa o défice real
     }
+
+    return new SituacaoEnergeticaResponseDTO(
+            appPropriedades.getNodeId(),
+            producaoKwh,
+            consumoKwh,
+            balancoKwh,
+            situacao,
+            balancoKwh.signum() > 0 ? balancoKwh : BigDecimal.ZERO,
+            deficitReal,                                    // ← usa deficitReal em vez de balanco.negate()
+            deficitByPriority,
+            disStorageService.calcularAllEnergyDisp(),
+            disStorageService.calcularAllEspaceDisp(),
+            disStorageService.calcularPotenciaMaxCarga(),
+            disStorageService.calcularPotenciaMaxDescarga()
+    );
+}
     
-        private Map<Integer, BigDecimal> calcularDeficitPorPrioridade() {
-        LocalTime agora = LocalTime.now();
-        Map<Integer, BigDecimal> resultado = new TreeMap<>();
+        private Map<Integer, BigDecimal> calcularDeficitPorPrioridade(BigDecimal deficitReal) {
+    if (deficitReal.signum() <= 0) return new TreeMap<>();
 
-        disConsumoService.getAllDevices().stream()
-            .filter(d -> d.getEstado() == EstadoDisp.ACTIVO)
-            .filter(d -> dentroDoPerfil(agora, d.getPerfilUtilInicio(), d.getPerfilUtilFim()))
-            .forEach(d -> resultado.merge(
-                d.getPrioridade(), d.getPotencia(), BigDecimal::add));
+    LocalTime agora = LocalTime.now();
+    BigDecimal restante = deficitReal;
+    Map<Integer, BigDecimal> resultado = new TreeMap<>();
 
-        return resultado;
+    // Dispositivos de consumo ligados, dentro do perfil, ordenados por prioridade
+    List<DisConsumoResponseDTO> dispositivos = disConsumoService.getAllDevices().stream()
+    .filter(d -> d.estado() == EstadoConsumo.LIGADO)
+    .filter(d -> dentroDoPerfil(agora, d.perfilUtilInicio(), d.perfilUtilFim()))
+    .sorted(Comparator.comparing(DisConsumoResponseDTO::prioridade))
+    .toList();
+
+    for (DisConsumoResponseDTO d : dispositivos) {
+        if (restante.signum() <= 0) break;
+
+        BigDecimal contribuicao = d.potencia().min(restante);
+        resultado.merge(d.prioridade(), contribuicao, BigDecimal::add);
+        restante = restante.subtract(contribuicao);
     }
+
+    return resultado;
+}
         
         private boolean dentroDoPerfil(LocalTime agora, LocalTime inicio, LocalTime fim) {
         if (inicio == null || fim == null) return true;
@@ -110,7 +133,7 @@ public class BalancoService
     
     public SituacaoEnergetica situacaoEnergetica()
     {
-        BigDecimal balanco = balancoAtualNode().getBalanco();
+        BigDecimal balanco = balancoAtualNode().balanco();
         
         if (balanco.compareTo(BigDecimal.ZERO) > 0) return SituacaoEnergetica.EXCEDENTE;
         if (balanco.compareTo(BigDecimal.ZERO) < 0) return SituacaoEnergetica.DEFICE;
@@ -120,11 +143,11 @@ public class BalancoService
     
     public TodosDevicesNodeResponseDTO getAllDevices()
     {
-        return TodosDevicesNodeResponseDTO.builder()
-                .consumoDevices(disConsumoService.getAllDevices())
-                .producaoDevices(disProducaoService.getAllDevices())
-                .storageDevices(disStorageService.getAllDevices())
-                .build();
+        return new TodosDevicesNodeResponseDTO(
+    disConsumoService.getAllDevices(),
+    disProducaoService.getAllDevices(),
+    disStorageService.getAllDevices()
+);
     }
     
     //kafka
@@ -134,23 +157,19 @@ public class BalancoService
         kafkaConsService.publicarHeartBeat();
     }
     
-    public void publicarEstadoEnergetico()
-    {
-        SituaoEnergeticaResponseDTO balanco = balancoAtualNode();
-        
-        if (balanco.getSituacaoEnergetica() == SituacaoEnergetica.EXCEDENTE) 
-        {
-            kafkaConsService.publicarExcedente(balanco);
-        }
-        else if(balanco.getSituacaoEnergetica() == SituacaoEnergetica.DEFICE)
-        {
-            kafkaConsService.publicarDeficit(balanco);
-        }
+    public void publicarEstadoEnergetico() {
+    SituacaoEnergeticaResponseDTO balanco = balancoAtualNode();
+
+    switch (balanco.situacaoEnergetica()) {
+        case EXCEDENTE -> kafkaConsService.publicarExcedente(balanco);
+        case DEFICE -> kafkaConsService.publicarDeficit(balanco);
+        case EQUILIBRIO -> kafkaConsService.publicarEquilibrio(balanco);   // ← NOVO
     }
+}
     
     public void publicarStorageUpdate()
     {
-        SituaoEnergeticaResponseDTO balanco = balancoAtualNode();
+        SituacaoEnergeticaResponseDTO balanco = balancoAtualNode();
         kafkaConsService.publicarStorageActualizacao(balanco);
     }
    

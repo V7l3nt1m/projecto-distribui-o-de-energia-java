@@ -26,14 +26,14 @@ public class KafkaProdService {
         Map<String, Object> payload = new HashMap<>();
         payload.put("offeredKwh", kwh);
 
-        EventTransport evt = EventTransport.builder()
-            .eventId(UUID.randomUUID().toString())
-            .correlationId(correlationId)
-            .tipo(TipoEvento.ENERGY_OFFER_CREATED)
-            .sourceNodeId(SOURCE)
-            .timestamp(Instant.now())
-            .dados(payload)
-            .build();
+        EventTransport evt = new EventTransport(
+        UUID.randomUUID().toString(),
+        correlationId,
+        TipoEvento.ENERGY_OFFER_CREATED,
+        SOURCE,
+        Instant.now(),
+        payload
+    );
 
         kafkaTemplate.send(TOPICO, SOURCE, evt)
             .whenComplete((r, ex) -> {

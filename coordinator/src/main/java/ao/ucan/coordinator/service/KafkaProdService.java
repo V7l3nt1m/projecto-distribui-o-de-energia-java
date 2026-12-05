@@ -63,14 +63,15 @@ public class KafkaProdService {
     // Método genérico interno
     // ─────────────────────────────────────────────────────────────
     private void publicar(TipoEvento tipo, String correlationId, Map<String, Object> dados) {
-        EventTransport evt = EventTransport.builder()
-                .eventId(UUID.randomUUID().toString())
-                .correlationId(correlationId)
-                .tipo(tipo)
-                .sourceNodeId(SOURCE)
-                .timestamp(Instant.now())
-                .dados(dados)
-                .build();
+        
+        EventTransport evt = new EventTransport(
+            UUID.randomUUID().toString(),
+            correlationId,
+            tipo,
+            SOURCE,
+            Instant.now(),
+            dados
+        );
 
         kafkaTemplate.send(TOPICO, SOURCE, evt)
                 .whenComplete((r, ex) -> {

@@ -10,14 +10,15 @@ import org.springframework.stereotype.Service;
 import ao.ucan.consumernode.model.DisProducao;
 import ao.ucan.consumernode.dto.DisProducaoRequestDTO;
 import ao.ucan.consumernode.dto.DisProducaoResponseDTO;
-import ao.ucan.consumernode.dto.DispEstadoRequestDTO;
-import ao.ucan.consumernode.dto.DispEstadoResponseDTO;
+import ao.ucan.consumernode.dto.DispProducaoEstadoRequestDTO;
+import ao.ucan.consumernode.dto.DispProducaoEstadoResponseDTO;
 import java.util.List;
 import java.util.Optional;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
 import ao.ucan.consumernode.event.DispositivoAlteradoEvent;
-import ao.ucan.consumernode.model.EstadoDisp;
+import ao.ucan.consumernode.model.EstadoProducao;
 import java.math.BigDecimal;
+import java.time.LocalTime;
 import org.springframework.context.ApplicationEventPublisher;
 /**
  *
@@ -35,9 +36,12 @@ public class DisProducaoService
     {
        DisProducao modelProducao = new DisProducao();
        modelProducao.setNodeId(appProp.getNodeId());
-       modelProducao.setNome(dto.getNome());
-       modelProducao.setCapacidade(dto.getCapacidade());
-       modelProducao.setProdAtual(dto.getProdAtual());
+       modelProducao.setNome(dto.nome());
+       modelProducao.setCapacidade(dto.capacidade());
+       modelProducao.setProdAtual(dto.prodAtual());
+       modelProducao.setEstado(EstadoProducao.INACTIVO);
+       modelProducao.setPerfilInicio(dto.perfilInicio());   // ← NOVO
+        modelProducao.setPerfilFim(dto.perfilFim());
        
        DisProducao producaoSalvo = repository.save(modelProducao);
        publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.CONSUMO));
@@ -45,7 +49,7 @@ public class DisProducaoService
        
        return new DisProducaoResponseDTO(producaoSalvo.getId(), producaoSalvo.getNodeId(),
                producaoSalvo.getNome(), producaoSalvo.getCapacidade(),
-               producaoSalvo.getProdAtual(), producaoSalvo.getEstado());
+               producaoSalvo.getProdAtual(),producaoSalvo.getPerfilInicio(),producaoSalvo.getPerfilFim(), producaoSalvo.getEstado());
     }
     
     public Boolean removerDisp(String id)
@@ -71,9 +75,9 @@ public class DisProducaoService
         
         DisProducao dispositivoObtido = dispositivo.get();
         
-        dispositivoObtido.setNome(dto.getNome());
-        dispositivoObtido.setCapacidade(dto.getCapacidade());
-        dispositivoObtido.setProdAtual(dto.getProdAtual());
+        dispositivoObtido.setNome(dto.nome());
+        dispositivoObtido.setCapacidade(dto.capacidade());
+        dispositivoObtido.setProdAtual(dto.prodAtual());
         
         repository.save(dispositivoObtido);
         publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.PRODUCAO));
@@ -81,10 +85,10 @@ public class DisProducaoService
         
         return new DisProducaoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
                 dispositivoObtido.getNome(), dispositivoObtido.getCapacidade(),
-                dispositivoObtido.getProdAtual(), dispositivoObtido.getEstado());
+                dispositivoObtido.getProdAtual(),dispositivoObtido.getPerfilInicio(),dispositivoObtido.getPerfilFim(), dispositivoObtido.getEstado());
     }
     
-    public DispEstadoResponseDTO alterarEstado(String id, DispEstadoRequestDTO dto)
+    public DispProducaoEstadoResponseDTO alterarEstado(String id, DispProducaoEstadoRequestDTO dto)
     {
         Optional<DisProducao> dispositivo = repository.findById(id);
         
@@ -92,13 +96,13 @@ public class DisProducaoService
         
         DisProducao dispositivoObtido = dispositivo.get();
         
-        dispositivoObtido.setEstado(dto.getEstado());
+        dispositivoObtido.setEstado(dto.estado());
         
         repository.save(dispositivoObtido);
         publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.PRODUCAO));
 
         
-        return new DispEstadoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
+        return new DispProducaoEstadoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
                 dispositivoObtido.getNome(), dispositivoObtido.getEstado());
     }
     
@@ -111,7 +115,7 @@ public class DisProducaoService
         
         return new DisProducaoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
                 dispositivoObtido.getNome(), dispositivoObtido.getCapacidade(),
-                dispositivoObtido.getProdAtual(), dispositivoObtido.getEstado());
+                dispositivoObtido.getProdAtual(),dispositivoObtido.getPerfilInicio(),dispositivoObtido.getPerfilFim(), dispositivoObtido.getEstado());
     }
     
     public List<DisProducaoResponseDTO> getAllDevices()
@@ -120,24 +124,30 @@ public class DisProducaoService
         
         return todosDevices.stream()
                 .map(fnctn -> new DisProducaoResponseDTO(fnctn.getId(), fnctn.getNodeId(), fnctn.getNome(),
-                        fnctn.getCapacidade(), fnctn.getProdAtual(), fnctn.getEstado()))
+                        fnctn.getCapacidade(), fnctn.getProdAtual(),fnctn.getPerfilInicio(),fnctn.getPerfilFim(), fnctn.getEstado()))
                 .toList();
     }
     
-    public BigDecimal getProducaoAtual()
-    {
-        BigDecimal prodAtual = BigDecimal.ZERO;
-        
-        List<DisProducao> findAlldev = repository.findAll();
-                
-        for (DisProducao dispositivo : findAlldev) 
-        {
-            if (dispositivo.getEstado() == EstadoDisp.ACTIVO) 
-            {
-                prodAtual = prodAtual.add(dispositivo.getProdAtual());
-            }
+    public BigDecimal getProducaoAtualKwh(BigDecimal intervaloHoras) {
+    BigDecimal producaoKwh = BigDecimal.ZERO;
+    LocalTime agora = LocalTime.now();
+
+    for (DisProducao dispositivo : repository.findAll()) {
+        if (dispositivo.getEstado() == EstadoProducao.ACTIVO
+            && dentroDoPerfil(agora, dispositivo.getPerfilInicio(), dispositivo.getPerfilFim())) {  // ← NOVO
+            BigDecimal energia = dispositivo.getProdAtual().multiply(intervaloHoras);
+            producaoKwh = producaoKwh.add(energia);
         }
-        
-        return prodAtual;
     }
+    return producaoKwh;
+}
+
+private boolean dentroDoPerfil(LocalTime agora, LocalTime inicio, LocalTime fim) {
+    if (inicio == null || fim == null) return true;
+    if (inicio.equals(fim)) return true;
+    if (inicio.isBefore(fim)) {
+        return !agora.isBefore(inicio) && !agora.isAfter(fim);
+    }
+    return !agora.isBefore(inicio) || !agora.isAfter(fim);
+}
 }

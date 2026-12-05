@@ -1,21 +1,11 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package ao.ucan.consumernode.dto;
 
-import ao.ucan.consumernode.model.EstadoDisp;
 import java.math.BigDecimal;
-import lombok.Data;
+import java.time.LocalTime;
 
-/**
- *
- * @author pradopc
- */
-@Data
-public class DisProducaoRequestDTO 
-{
-    private String nome;
-    private BigDecimal capacidade;
-    private BigDecimal prodAtual;
-}
+public record DisProducaoRequestDTO(
+    String nome,
+    BigDecimal capacidade,
+    BigDecimal prodAtual,LocalTime perfilInicio,      // ← NOVO
+    LocalTime perfilFim
+) {}

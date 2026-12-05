@@ -34,9 +34,9 @@ public class RequisicaoService {
      * Não tem @KafkaListener próprio — evita conflito de grupos.
      */
     public void onOffer(EventTransport evt) {
-        if (evt.getTipo() != TipoEvento.ENERGY_OFFER_CREATED) return;
+        if (evt.tipo()!= TipoEvento.ENERGY_OFFER_CREATED) return;
 
-        String corr = evt.getCorrelationId();
+        String corr = evt.correlationId();
         PedidoPendente pedido = pendentes.remove(corr);
 
         if (pedido == null) {
@@ -44,7 +44,7 @@ public class RequisicaoService {
             return;
         }
 
-        BigDecimal oferecido = new BigDecimal(evt.getDados().get("offeredKwh").toString());
+        BigDecimal oferecido = new BigDecimal(evt.dados().get("offeredKwh").toString());
         log.info("Oferta recebida: {} kWh | pedido={} kWh | corr={}",
                 oferecido, pedido.kwh, corr);
     }

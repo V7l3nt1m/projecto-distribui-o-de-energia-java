@@ -32,11 +32,11 @@ public class DisStorageService
     {
        DisStorage modelStorage = new DisStorage();
        modelStorage.setNodeId(appProp.getNodeId());
-       modelStorage.setCapMax(dto.getCapMax());
-       modelStorage.setEnergArmazenada(dto.getEnergArmazenada());
-       modelStorage.setReservMin(dto.getReservMin());
-       modelStorage.setLimCarga(dto.getLimCarga());
-       modelStorage.setLimDescarga(dto.getLimDescarga());
+       modelStorage.setCapMax(dto.capMax());
+       modelStorage.setEnergArmazenada(dto.energArmazenada());
+       modelStorage.setReservMin(dto.reservMin());
+       modelStorage.setLimCarga(dto.limCarga());
+       modelStorage.setLimDescarga(dto.limDescarga());
        
        DisStorage storageSalvo = repository.save(modelStorage);
        publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.STORAGE));
@@ -70,11 +70,11 @@ public class DisStorageService
         
         DisStorage dispositivoObtido = dispositivo.get();
         
-        dispositivoObtido.setCapMax(dto.getCapMax());
-        dispositivoObtido.setEnergArmazenada(dto.getEnergArmazenada());
-        dispositivoObtido.setReservMin(dto.getReservMin());
-        dispositivoObtido.setLimCarga(dto.getLimCarga());
-        dispositivoObtido.setLimDescarga(dto.getLimDescarga());
+        dispositivoObtido.setCapMax(dto.capMax());
+        dispositivoObtido.setEnergArmazenada(dto.energArmazenada());
+        dispositivoObtido.setReservMin(dto.reservMin());
+        dispositivoObtido.setLimCarga(dto.limCarga());
+        dispositivoObtido.setLimDescarga(dto.limDescarga());
         
         repository.save(dispositivoObtido);
        publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.STORAGE));

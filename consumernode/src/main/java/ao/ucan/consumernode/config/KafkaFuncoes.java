@@ -26,14 +26,14 @@ public class KafkaFuncoes {
 
         String nodeId = config.getNodeId();
 
-        EventTransport evento = EventTransport.builder()
-                .eventId(UUID.randomUUID().toString())
-                .correlationId(correlationId)
-                .tipo(tipo)
-                .sourceNodeId(nodeId)
-                .timestamp(Instant.now())
-                .dados(dados)
-                .build();
+        EventTransport evento = new EventTransport(
+    UUID.randomUUID().toString(),
+    correlationId,
+    tipo,
+    nodeId,
+    Instant.now(),
+    dados
+);
 
         kafkaTemplate.send(topico, nodeId, evento)
                 .whenComplete((resultado, erro) -> {

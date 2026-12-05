@@ -27,21 +27,21 @@ public class KafkaConsService {
     @KafkaListener(topics = TOPIC, groupId = "coordinator")
     public void onEvent(EventTransport evt) {
         // Deduplicação
-        if (!eventIdsProcessados.add(evt.getEventId())) {
-            log.debug("Evento duplicado ignorado: {}", evt.getEventId());
+        if (!eventIdsProcessados.add(evt.eventId())) {
+            log.debug("Evento duplicado ignorado: {}", evt.eventId());
             return;
         }
 
-        log.info("Evento recebido: {} de {}", evt.getTipo(), evt.getSourceNodeId());
+        log.info("Evento recebido: {} de {}", evt.tipo(), evt.sourceNodeId());
 
-        switch (evt.getTipo()) {
+        switch (evt.tipo()) {
             case ENERGY_NODE_ONLINE -> onNodeOnline(evt);
             case ENERGY_NODE_HEARTBEAT -> onHeartbeat(evt);
             case ENERGY_SURPLUS_DETECTED -> onSurplus(evt);
             case ENERGY_DEFICIT_DETECTED -> onDeficit(evt);
             case ENERGY_STORAGE_UPDATED -> onStorageUpdated(evt);
             case ENERGY_OFFER_CREATED -> requisicaoService.onOffer(evt);
-            default -> log.debug("Tipo ignorado: {}", evt.getTipo());
+            default -> log.debug("Tipo ignorado: {}", evt.tipo());
         }
     }
 
@@ -49,13 +49,13 @@ public class KafkaConsService {
     // NODE ONLINE
     // ─────────────────────────────────────────────────────────────
     private void onNodeOnline(EventTransport evt) {
-        String nodeId = evt.getSourceNodeId();
+        String nodeId = evt.sourceNodeId();
         EstadoNode node = coordenadorService.getNodeByNodeId(nodeId);
 
         if (node == null) {
             node = EstadoNode.builder()
                 .nodeId(nodeId)
-                .nome((String) evt.getDados().getOrDefault("nome", nodeId))
+                .nome((String) evt.dados().getOrDefault("nome", nodeId))
                 .vivo(true)
                 .ultimoSinal(Instant.now())
                 .build();
@@ -72,22 +72,22 @@ public class KafkaConsService {
     // HEARTBEAT
     // ─────────────────────────────────────────────────────────────
     private void onHeartbeat(EventTransport evt) {
-        coordenadorService.registarHeartbeat(evt.getSourceNodeId());
+        coordenadorService.registarHeartbeat(evt.sourceNodeId());
     }
 
     // ─────────────────────────────────────────────────────────────
     // SURPLUS
     // ─────────────────────────────────────────────────────────────
     private void onSurplus(EventTransport evt) {
-        String nodeId = evt.getSourceNodeId();
+        String nodeId = evt.sourceNodeId();
         EstadoNode node = obterOuCriar(nodeId);
 
-        node.setProducaoKwh(toBigDecimal(evt.getDados().get("producaoKwh")));
-        node.setConsumoKwh(toBigDecimal(evt.getDados().get("consumoKwh")));
-        node.setQtdExcedentekwh(toBigDecimal(evt.getDados().get("qtdExcedentekwh")));
+        node.setProducaoKwh(toBigDecimal(evt.dados().get("producaoKwh")));
+        node.setConsumoKwh(toBigDecimal(evt.dados().get("consumoKwh")));
+        node.setQtdExcedentekwh(toBigDecimal(evt.dados().get("qtdExcedentekwh")));
         node.setQtdDeficitKwh(BigDecimal.ZERO);
         node.setDeficitPorPrioridade(new TreeMap<>());
-        actualizarBaterias(node, evt.getDados());
+        actualizarBaterias(node, evt.dados());
         node.setUltimoSinal(Instant.now());
         node.setVivo(true);
 
@@ -99,16 +99,16 @@ public class KafkaConsService {
     // DEFICIT
     // ─────────────────────────────────────────────────────────────
     private void onDeficit(EventTransport evt) {
-        String nodeId = evt.getSourceNodeId();
+        String nodeId = evt.sourceNodeId();
         EstadoNode node = obterOuCriar(nodeId);
 
-        node.setProducaoKwh(toBigDecimal(evt.getDados().get("producaoKwh")));
-        node.setConsumoKwh(toBigDecimal(evt.getDados().get("consumoKwh")));
-        node.setQtdDeficitKwh(toBigDecimal(evt.getDados().get("qtdDeficitKwh")));
+        node.setProducaoKwh(toBigDecimal(evt.dados().get("producaoKwh")));
+        node.setConsumoKwh(toBigDecimal(evt.dados().get("consumoKwh")));
+        node.setQtdDeficitKwh(toBigDecimal(evt.dados().get("qtdDeficitKwh")));
         node.setQtdExcedentekwh(BigDecimal.ZERO);
 
         // Decomposição por prioridade
-        Object dp = evt.getDados().get("deficitPorPrioridade");
+        Object dp = evt.dados().get("deficitPorPrioridade");
         if (dp instanceof Map<?, ?> map) {
             Map<Integer, BigDecimal> novo = new TreeMap<>();
             map.forEach((k, v) ->
@@ -116,7 +116,7 @@ public class KafkaConsService {
             node.setDeficitPorPrioridade(novo);
         }
 
-        actualizarBaterias(node, evt.getDados());
+        actualizarBaterias(node, evt.dados());
         node.setUltimoSinal(Instant.now());
         node.setVivo(true);
 
@@ -129,10 +129,10 @@ public class KafkaConsService {
     // STORAGE UPDATED
     // ─────────────────────────────────────────────────────────────
     private void onStorageUpdated(EventTransport evt) {
-        String nodeId = evt.getSourceNodeId();
+        String nodeId = evt.sourceNodeId();
         EstadoNode node = obterOuCriar(nodeId);
 
-        actualizarBaterias(node, evt.getDados());
+        actualizarBaterias(node, evt.dados());
         node.setUltimoSinal(Instant.now());
 
         coordenadorService.registarOuActualizar(node);

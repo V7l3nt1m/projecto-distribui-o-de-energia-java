@@ -59,14 +59,8 @@ public class AllocationService {
                     totalPedidoCentral = totalPedidoCentral.add(restante);
                 }
 
-                ResultadoNodeDTO resultado = ResultadoNodeDTO.builder()
-                        .nodeId(nodeId)
-                        .prioridade(prioridade)
-                        .pedidoKwh(deficit)
-                        .satisfeitoKwh(satisfeito)
-                        .naoSatisfeitokwh(restante)
-                        .pedidoCentralPendente(pedidoPendente)
-                        .build();
+                ResultadoNodeDTO resultado = new ResultadoNodeDTO(nodeId, prioridade, deficit, satisfeito, satisfeito, pedidoPendente);
+                
 
                 resultados.add(resultado);
                 totalSatisfeito = totalSatisfeito.add(satisfeito);
@@ -77,19 +71,14 @@ public class AllocationService {
         // Publicar alocação confirmada para cada nó
         for (ResultadoNodeDTO r : resultados) {
             kafkaProdService.publicarAlocacaoConfirmada(
-                r.getNodeId(),
-                r.getSatisfeitoKwh(),
-                r.getNaoSatisfeitokwh()
+                r.nodeId(),
+                r.satisfeitoKwh(),
+                r.naoSatisfeitoKwh()
             );
         }
-
-        return ResultadoGlobalDTO.builder()
-                .resultados(resultados)
-                .totalSatisfeito(totalSatisfeito)
-                .totalNaoSatisfeito(totalNaoSatisfeito)
-                .totalPedidoCentral(totalPedidoCentral)
-                .excedenteSobrante(excedenteDisponivel)
-                .build();
+        
+        return new ResultadoGlobalDTO(resultados, totalSatisfeito, totalNaoSatisfeito, totalPedidoCentral, excedenteDisponivel);
+        
     }
 
     @Scheduled(fixedRate = 10000)

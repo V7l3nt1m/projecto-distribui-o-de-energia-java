@@ -34,23 +34,23 @@ public class KafkaConsumService
     public void onEvent(EventTransport evt) 
     {
         // Deduplicação
-        if (!eventIdsProcessados.add(evt.getEventId())) {
-            log.debug("Evento duplicado ignorado: {}", evt.getEventId());
+        if (!eventIdsProcessados.add(evt.eventId())) {
+            log.debug("Evento duplicado ignorado: {}", evt.eventId());
             return;
         }
 
-        if (evt.getTipo()== TipoEvento.ENERGY_REQUEST_CREATED) {
+        if (evt.tipo()== TipoEvento.ENERGY_REQUEST_CREATED) {
             processarPedido(evt);
         }
     }
 
     private void processarPedido(EventTransport evt) {
-        BigDecimal pedido = new BigDecimal(evt.getDados().get("requestedKwh").toString());
+        BigDecimal pedido = new BigDecimal(evt.dados().get("requestedKwh").toString());
         EnergiaDispResponseDTO disponivelDTO = centralService.energiaDisponivel();
-        BigDecimal fornecer = pedido.min(disponivelDTO.getEnergiaDisponivel());
+        BigDecimal fornecer = pedido.min(disponivelDTO.energiaDisponivel());
 
         log.info("Pedido recebido: {} kWh | Disponível: {} kWh | Fornecer: {} kWh | correlationId={}",
-                pedido, disponivelDTO.getEnergiaDisponivel(), fornecer, evt.getCorrelationId());
+                pedido, disponivelDTO.energiaDisponivel(), fornecer, evt.correlationId());
 
         // Debitar a bateria
         if (fornecer.signum() > 0) {
@@ -58,6 +58,6 @@ public class KafkaConsumService
         }
 
         // Publicar oferta (mesmo se 0, para o Coordinator saber que não há energia)
-        kafkaProducer.publicarOferta(evt.getCorrelationId(), fornecer);
+        kafkaProducer.publicarOferta(evt.correlationId(), fornecer);
     }
 }

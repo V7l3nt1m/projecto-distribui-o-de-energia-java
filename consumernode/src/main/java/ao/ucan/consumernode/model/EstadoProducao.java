@@ -8,7 +8,9 @@ package ao.ucan.consumernode.model;
  *
  * @author pradopc
  */
-public enum EstadoDisp 
-{
-    LIGADO, DESLIGADO,ACTIVO,INACTIVO,INDISPONIVEL,DISPONIVEL
+public enum EstadoProducao {
+    DISPONIVEL,
+    ACTIVO,
+    INACTIVO,
+    INDISPONIVEL
 }

@@ -5,8 +5,8 @@
 package ao.ucan.consumernode.controller;
 import ao.ucan.consumernode.dto.DisConsumoRequestDTO;
 import ao.ucan.consumernode.dto.DisConsumoResponseDTO;
-import ao.ucan.consumernode.dto.DispEstadoRequestDTO;
-import ao.ucan.consumernode.dto.DispEstadoResponseDTO;
+import ao.ucan.consumernode.dto.DispConsumoEstadoRequestDTO;
+import ao.ucan.consumernode.dto.DispConsumoEstadoResponseDTO;
 import ao.ucan.consumernode.service.DisConsumoService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -82,9 +82,9 @@ public class ConsumoController
     }
     
     @PatchMapping("/estado/{id}")
-    public ResponseEntity<DispEstadoResponseDTO> alterarEstado(@PathVariable String id, @Valid @RequestBody DispEstadoRequestDTO dto)
+    public ResponseEntity<DispConsumoEstadoResponseDTO> alterarEstado(@PathVariable String id, @Valid @RequestBody DispConsumoEstadoRequestDTO dto)
     {
-        DispEstadoResponseDTO respostaDto = service.alterarEstado(id, dto);
+        DispConsumoEstadoResponseDTO respostaDto = service.alterarEstado(id, dto);
         
         if(respostaDto == null) return ResponseEntity.notFound().build();
         

@@ -4,18 +4,15 @@
  */
 package ao.ucan.consumernode.dto;
 
-import ao.ucan.consumernode.model.EstadoDisp;
-import lombok.AllArgsConstructor;
-import lombok.Data;
+import ao.ucan.consumernode.model.EstadoConsumo;
 
 /**
  *
  * @author pradopc
  */
-@Data
-@AllArgsConstructor
-
-public class DispEstadoRequestDTO 
-{
-    private EstadoDisp estado;
-}
+public record DispConsumoEstadoResponseDTO(
+    String id,
+    String nodeId,
+    String nome,
+    EstadoConsumo estado
+) {}

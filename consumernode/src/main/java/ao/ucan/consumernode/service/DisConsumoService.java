@@ -10,12 +10,12 @@ import org.springframework.stereotype.Service;
 import ao.ucan.consumernode.model.DisConsumo;
 import ao.ucan.consumernode.dto.DisConsumoRequestDTO;
 import ao.ucan.consumernode.dto.DisConsumoResponseDTO;
-import ao.ucan.consumernode.dto.DispEstadoRequestDTO;
-import ao.ucan.consumernode.dto.DispEstadoResponseDTO;
+import ao.ucan.consumernode.dto.DispConsumoEstadoRequestDTO;
+import ao.ucan.consumernode.dto.DispConsumoEstadoResponseDTO;
 import java.util.List;
 import java.util.Optional;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
-import ao.ucan.consumernode.model.EstadoDisp;
+import ao.ucan.consumernode.model.EstadoConsumo;
 import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.Comparator;
@@ -40,11 +40,12 @@ public class DisConsumoService
     {
        DisConsumo modelConsumo = new DisConsumo();
        modelConsumo.setNodeId(appProp.getNodeId());
-       modelConsumo.setNome(dto.getNome());
-       modelConsumo.setPotencia(dto.getPotencia());
-       modelConsumo.setPrioridade(dto.getPrioridade());
-       modelConsumo.setPerfilUtilInicio(dto.getPerfilUtilInicio());
-       modelConsumo.setPerfilUtilFim(dto.getPerfilUtilFim());
+       modelConsumo.setNome(dto.nome());
+       modelConsumo.setPotencia(dto.potencia());
+       modelConsumo.setPrioridade(dto.prioridade());
+       modelConsumo.setPerfilUtilInicio(dto.perfilUtilInicio());
+       modelConsumo.setPerfilUtilFim(dto.perfilUtilFim());
+       modelConsumo.setEstado(EstadoConsumo.DESLIGADO);
        
        DisConsumo consumoSalvo = repository.save(modelConsumo);
        
@@ -82,11 +83,11 @@ public class DisConsumoService
         
        DisConsumo dispositivoObtido = dispositivo.get();
         
-       dispositivoObtido.setNome(dto.getNome());
-       dispositivoObtido.setPotencia(dto.getPotencia());
-       dispositivoObtido.setPrioridade(dto.getPrioridade());
-       dispositivoObtido.setPerfilUtilInicio(dto.getPerfilUtilInicio());
-       dispositivoObtido.setPerfilUtilFim(dto.getPerfilUtilFim());
+       dispositivoObtido.setNome(dto.nome());
+       dispositivoObtido.setPotencia(dto.potencia());
+       dispositivoObtido.setPrioridade(dto.prioridade());
+       dispositivoObtido.setPerfilUtilInicio(dto.perfilUtilInicio());
+       dispositivoObtido.setPerfilUtilFim(dto.perfilUtilFim());
         
        
         
@@ -102,7 +103,7 @@ public class DisConsumoService
     
     
     
-    public DispEstadoResponseDTO alterarEstado(String id, DispEstadoRequestDTO dto)
+    public DispConsumoEstadoResponseDTO alterarEstado(String id, DispConsumoEstadoRequestDTO dto)
     {
         Optional<DisConsumo> dispositivo = repository.findById(id);
        
@@ -111,14 +112,14 @@ public class DisConsumoService
         
         DisConsumo dispositivoObtido = dispositivo.get();
         
-        dispositivoObtido.setEstado(dto.getEstado());
+        dispositivoObtido.setEstado(dto.estado());
         
         repository.save(dispositivoObtido);
                
         publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.CONSUMO));
 
         
-        return new DispEstadoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(), dispositivoObtido.getNome(), 
+        return new DispConsumoEstadoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(), dispositivoObtido.getNome(), 
                 dispositivoObtido.getEstado());
 
     }
@@ -148,18 +149,19 @@ public class DisConsumoService
     }
     
     
-    public BigDecimal getConsumoAtual() {
-    BigDecimal consumoAtual = BigDecimal.ZERO;
+    public BigDecimal getConsumoAtualKwh(BigDecimal intervaloHoras) {
+    BigDecimal consumoKwh = BigDecimal.ZERO;
     LocalTime agora = LocalTime.now();
 
     for (DisConsumo dispositivo : repository.findAll()) {
-        if (dispositivo.getEstado() == EstadoDisp.LIGADO
-            && dentroDoPerfil(agora, dispositivo.getPerfilUtilInicio(),
-                              dispositivo.getPerfilUtilFim())) {
-            consumoAtual = consumoAtual.add(dispositivo.getPotencia());
+        if (dispositivo.getEstado() == EstadoConsumo.LIGADO
+            && dentroDoPerfil(agora, dispositivo.getPerfilUtilInicio(), dispositivo.getPerfilUtilFim())) {
+            // energia = potência × tempo
+            BigDecimal energia = dispositivo.getPotencia().multiply(intervaloHoras);
+            consumoKwh = consumoKwh.add(energia);
         }
     }
-    return consumoAtual;
+    return consumoKwh;
 }
     
     private boolean dentroDoPerfil(LocalTime agora, LocalTime inicio, LocalTime fim) {
@@ -184,7 +186,7 @@ public class DisConsumoService
         return repository.findAll()
                 .stream()
                 .filter(device -> device.getPrioridade() >= 4)
-                .filter(device -> device.getEstado() == EstadoDisp.LIGADO)
+                .filter(device -> device.getEstado() == EstadoConsumo.LIGADO)
                 .sorted(Comparator.comparing(DisConsumo::getPrioridade).reversed())
                 .toList();
     }
@@ -204,20 +206,20 @@ public class DisConsumoService
     }
     
     
-    public DispEstadoResponseDTO desligarDevice(String id)
+    public DispConsumoEstadoResponseDTO desligarDevice(String id)
     {
         Optional<DisConsumo> device = repository.findById(id);
         if (device.isEmpty()) return null;
         
         DisConsumo deviceConsumo = device.get();
         
-        deviceConsumo.setEstado(EstadoDisp.DESLIGADO);
+        deviceConsumo.setEstado(EstadoConsumo.DESLIGADO);
         
         repository.save(deviceConsumo);
         publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.CONSUMO));
 
         
-        return new DispEstadoResponseDTO(deviceConsumo.getId(), deviceConsumo.getNodeId(), deviceConsumo.getNome(), deviceConsumo.getEstado());
+        return new DispConsumoEstadoResponseDTO(deviceConsumo.getId(), deviceConsumo.getNodeId(), deviceConsumo.getNome(), deviceConsumo.getEstado());
         
     }
     

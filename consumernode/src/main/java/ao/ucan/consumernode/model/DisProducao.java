@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalTime;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -40,7 +41,9 @@ public class DisProducao
     @NotNull
     private BigDecimal prodAtual;
     @NotNull
-    private EstadoDisp estado = EstadoDisp.INACTIVO;
+    private EstadoProducao estado = EstadoProducao.INACTIVO;
+    private LocalTime perfilInicio;      // ← NOVO
+    private LocalTime perfilFim;         // ← NOVO
     
     @CreatedDate
     private Instant createdAt;
