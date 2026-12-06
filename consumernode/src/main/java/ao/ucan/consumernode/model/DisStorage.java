@@ -36,10 +36,10 @@ public class DisStorage
     @DecimalMin("0.01")
     private BigDecimal capMax;
     @NotNull
-    @DecimalMin("0.01")
+    @DecimalMin("0.00")
     private BigDecimal energArmazenada;
     @NotNull
-    @DecimalMin("0.01")
+    @DecimalMin("0.00")
     private BigDecimal reservMin;
     @NotNull
     @DecimalMin("0.01")

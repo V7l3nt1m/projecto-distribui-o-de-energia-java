@@ -90,6 +90,8 @@ public class KafkaConsService {
         actualizarBaterias(node, evt.dados());
         node.setUltimoSinal(Instant.now());
         node.setVivo(true);
+        node.setCargaNecessariaKwh(toBigDecimal(evt.dados().get("cargaNecessariaKwh")));
+        node.setDescargaNecessariaKwh(toBigDecimal(evt.dados().get("descargaNecessariaKwh")));
 
         coordenadorService.registarOuActualizar(node);
         log.info("Surplus de {}: {} kWh", nodeId, node.getQtdExcedentekwh());
@@ -119,6 +121,8 @@ public class KafkaConsService {
         actualizarBaterias(node, evt.dados());
         node.setUltimoSinal(Instant.now());
         node.setVivo(true);
+        node.setCargaNecessariaKwh(toBigDecimal(evt.dados().get("cargaNecessariaKwh")));
+        node.setDescargaNecessariaKwh(toBigDecimal(evt.dados().get("descargaNecessariaKwh")));
 
         coordenadorService.registarOuActualizar(node);
         log.info("Deficit de {}: {} kWh | por prioridade: {}",

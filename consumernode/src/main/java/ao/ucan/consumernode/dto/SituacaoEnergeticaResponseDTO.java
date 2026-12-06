@@ -2,6 +2,7 @@ package ao.ucan.consumernode.dto;
 
 import ao.ucan.consumernode.model.SituacaoEnergetica;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Map;
 
 public record SituacaoEnergeticaResponseDTO(
@@ -16,5 +17,7 @@ public record SituacaoEnergeticaResponseDTO(
     BigDecimal energiaDisponivelBatKwh,
     BigDecimal espacoDisponivelBatKwh,
     BigDecimal potenciaMaxCarga,
-    BigDecimal potenciaMaxDescarga
+    BigDecimal potenciaMaxDescarga,
+    BigDecimal cargaNecessariaKwh,
+    BigDecimal descargaNecessariaKwh
 ) {}

@@ -82,4 +82,18 @@ public class KafkaProdService {
                     }
                 });
     }
+    
+    public void publicarInstrucaoCarga(String nodeId, BigDecimal kwh) {
+    Map<String, Object> dados = new HashMap<>();
+    dados.put("nodeId", nodeId);
+    dados.put("cargaKwh", kwh);
+    publicar(TipoEvento.ENERGY_STORAGE_CHARGE, null, dados);
+}
+
+public void publicarInstrucaoDescarga(String nodeId, BigDecimal kwh) {
+    Map<String, Object> dados = new HashMap<>();
+    dados.put("nodeId", nodeId);
+    dados.put("descargaKwh", kwh);
+    publicar(TipoEvento.ENERGY_STORAGE_DISCHARGE, null, dados);
+}
 }

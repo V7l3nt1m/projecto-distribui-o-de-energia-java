@@ -134,4 +134,11 @@ public class CoordenadorService
         node.setVivo(true);
     }
 }
+    
+    
+    public BigDecimal energiaDisponivelBatPorNode(String nodeId) 
+    {
+        EstadoNode node = nodes.get(nodeId);
+        return node != null ? node.getEnergiaDisponivelBatKwh() : BigDecimal.ZERO;
+    }
 }

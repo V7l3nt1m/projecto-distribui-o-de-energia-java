@@ -44,7 +44,7 @@ public class DisProducaoService
         modelProducao.setPerfilFim(dto.perfilFim());
        
        DisProducao producaoSalvo = repository.save(modelProducao);
-       publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.CONSUMO));
+       publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.PRODUCAO));
 
        
        return new DisProducaoResponseDTO(producaoSalvo.getId(), producaoSalvo.getNodeId(),

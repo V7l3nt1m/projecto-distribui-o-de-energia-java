@@ -45,5 +45,11 @@ public class EstadoNode {
     // Disponibilidade
     @Builder.Default
     private Boolean vivo = Boolean.FALSE;
+    
+    @Builder.Default
+    private BigDecimal cargaNecessariaKwh = BigDecimal.ZERO;
+
+    @Builder.Default
+    private BigDecimal descargaNecessariaKwh = BigDecimal.ZERO;
     private Instant ultimoSinal;
 }

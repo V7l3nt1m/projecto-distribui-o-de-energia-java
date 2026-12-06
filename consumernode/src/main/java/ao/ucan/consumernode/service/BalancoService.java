@@ -38,12 +38,7 @@ public class BalancoService
     private final DisStorageService disStorageService;
     private final AppPropertiesConfig appPropriedades;
     private final KafkaConsService kafkaConsService;
-    private static final BigDecimal INTERVALO_HORAS = BigDecimal.ONE;   // 1 hora
-    /*
-    Porquê 1 hora? Porque o heartbeat é a cada 5s, mas o balanço é calculado em intervalos de 
-    1 hora (para os valores serem comparáveis). Se quiseres, podes usar 15 minutos (0.25 horas) ou outro intervalo.
-    */
-    
+
     @EventListener
     public void aoAlterarDispositivo(DispositivoAlteradoEvent event)
     {
@@ -64,36 +59,51 @@ public class BalancoService
     }
     
     public SituacaoEnergeticaResponseDTO balancoAtualNode() {
-     BigDecimal producaoKwh = disProducaoService.getProducaoAtualKwh(INTERVALO_HORAS);
-    BigDecimal consumoKwh = disConsumoService.getConsumoAtualKwh(INTERVALO_HORAS);
+    BigDecimal intervalo = appPropriedades.getIntervaloHoras();
+    BigDecimal producaoKwh = disProducaoService.getProducaoAtualKwh(intervalo);
+    BigDecimal consumoKwh = disConsumoService.getConsumoAtualKwh(intervalo);
     BigDecimal balancoKwh = producaoKwh.subtract(consumoKwh);
+
+    BigDecimal energiaDisponivelBat = disStorageService.calcularAllEnergyDisp();
+    BigDecimal espacoDisponivelBat = disStorageService.calcularAllEspaceDisp();
+    BigDecimal potenciaMaxCarga = disStorageService.calcularPotenciaMaxCarga();
+    BigDecimal potenciaMaxDescarga = disStorageService.calcularPotenciaMaxDescarga();
+
+    // Carga necessária: excedente limitado pelo espaço e pelo limCarga
+    BigDecimal cargaNecessaria = balancoKwh.signum() > 0
+        ? balancoKwh.min(espacoDisponivelBat).min(potenciaMaxCarga)
+        : BigDecimal.ZERO;
+
+    // Descarga necessária: défice limitado pela energia acima da reserva e pelo limDescarga
+    BigDecimal descargaNecessaria = balancoKwh.signum() < 0
+        ? balancoKwh.negate().min(energiaDisponivelBat).min(potenciaMaxDescarga)
+        : BigDecimal.ZERO;
 
     SituacaoEnergetica situacao = SituacaoEnergetica.EQUILIBRIO;
     if (balancoKwh.signum() > 0) situacao = SituacaoEnergetica.EXCEDENTE;
     if (balancoKwh.signum() < 0) situacao = SituacaoEnergetica.DEFICE;
 
-    // Défice real = consumo - produção (positivo)
     BigDecimal deficitReal = balancoKwh.signum() < 0 ? balancoKwh.negate() : BigDecimal.ZERO;
-
-    // Decomposição do défice por prioridade (só se houver défice)
     Map<Integer, BigDecimal> deficitByPriority = new TreeMap<>();
     if (situacao == SituacaoEnergetica.DEFICE) {
-        deficitByPriority = calcularDeficitPorPrioridade(deficitReal);   // ← passa o défice real
+        deficitByPriority = calcularDeficitPorPrioridade(deficitReal);
     }
 
     return new SituacaoEnergeticaResponseDTO(
-            appPropriedades.getNodeId(),
-            producaoKwh,
-            consumoKwh,
-            balancoKwh,
-            situacao,
-            balancoKwh.signum() > 0 ? balancoKwh : BigDecimal.ZERO,
-            deficitReal,                                    // ← usa deficitReal em vez de balanco.negate()
-            deficitByPriority,
-            disStorageService.calcularAllEnergyDisp(),
-            disStorageService.calcularAllEspaceDisp(),
-            disStorageService.calcularPotenciaMaxCarga(),
-            disStorageService.calcularPotenciaMaxDescarga()
+        appPropriedades.getNodeId(),
+        producaoKwh,
+        consumoKwh,
+        balancoKwh,
+        situacao,
+        balancoKwh.signum() > 0 ? balancoKwh : BigDecimal.ZERO,
+        deficitReal,
+        deficitByPriority,
+        energiaDisponivelBat,
+        espacoDisponivelBat,
+        potenciaMaxCarga,
+        potenciaMaxDescarga,
+        cargaNecessaria,       // ← NOVO
+        descargaNecessaria    // ← NOVO
     );
 }
     

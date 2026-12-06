@@ -59,6 +59,8 @@ public class KafkaConsService
         dados.put("espacoDisponivelBatKwh", balanco.espacoDisponivelBatKwh());
         dados.put("potenciaMaxCarga", balanco.potenciaMaxCarga());
         dados.put("potenciaMaxDescarga", balanco.potenciaMaxDescarga());
+            dados.put("cargaNecessariaKwh", balanco.cargaNecessariaKwh());      // ← NOVO
+    dados.put("descargaNecessariaKwh", balanco.descargaNecessariaKwh()); // ← NOVO
         kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_SURPLUS_DETECTED, null, dados);
         
     }
@@ -78,6 +80,8 @@ public class KafkaConsService
         dados.put("espacoDisponivelBatKwh", balanco.espacoDisponivelBatKwh());
         dados.put("potenciaMaxCarga", balanco.potenciaMaxCarga());
         dados.put("potenciaMaxDescarga", balanco.potenciaMaxDescarga());
+            dados.put("cargaNecessariaKwh", balanco.cargaNecessariaKwh());      // ← NOVO
+    dados.put("descargaNecessariaKwh", balanco.descargaNecessariaKwh()); // ← NOVO
         kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_DEFICIT_DETECTED, null, dados);
     }
     
@@ -94,7 +98,8 @@ public class KafkaConsService
     dados.put("espacoDisponivelBatKwh", balanco.espacoDisponivelBatKwh());
     dados.put("potenciaMaxCarga", balanco.potenciaMaxCarga());
     dados.put("potenciaMaxDescarga", balanco.potenciaMaxDescarga());
-
+        dados.put("cargaNecessariaKwh", balanco.cargaNecessariaKwh());      // ← NOVO
+    dados.put("descargaNecessariaKwh", balanco.descargaNecessariaKwh()); // ← NOVO
     kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_SURPLUS_DETECTED, null, dados);
 }
     
@@ -110,6 +115,20 @@ public class KafkaConsService
         kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_STORAGE_UPDATED, null, dados);
         
     }
+    
+    public void publicarStorageActualizadoPorValores(String nodeId,
+                                                  BigDecimal energiaDisponivelBatKwh,
+                                                  BigDecimal espacoDisponivelBatKwh,
+                                                  BigDecimal potenciaMaxCarga,
+                                                  BigDecimal potenciaMaxDescarga) {
+    Map<String, Object> dados = new HashMap<>();
+    dados.put("energiaDisponivelBatKwh", energiaDisponivelBatKwh);
+    dados.put("espacoDisponivelBatKwh", espacoDisponivelBatKwh);
+    dados.put("potenciaMaxCarga", potenciaMaxCarga);
+    dados.put("potenciaMaxDescarga", potenciaMaxDescarga);
+
+    kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_STORAGE_UPDATED, null, dados);
+}
     
    
 }

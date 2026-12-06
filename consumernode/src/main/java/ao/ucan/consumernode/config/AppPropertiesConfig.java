@@ -4,6 +4,8 @@
  */
 package ao.ucan.consumernode.config;
 
+import jakarta.annotation.PostConstruct;
+import java.math.BigDecimal;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
@@ -18,4 +20,12 @@ import org.springframework.stereotype.Component;
 public class AppPropertiesConfig 
 {
     private String nodeId;
+    private BigDecimal intervaloHoras = BigDecimal.ONE;
+    
+    @PostConstruct
+    void validar() {
+    if (intervaloHoras == null || intervaloHoras.signum() <= 0)
+        throw new IllegalStateException("app.intervalo-horas tem de ser > 0");
 }
+}
+
