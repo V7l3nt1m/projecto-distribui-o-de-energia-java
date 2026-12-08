@@ -5,14 +5,11 @@
 package ao.ucan.consumernode.service;
 
 import org.springframework.stereotype.Service;
-import ao.ucan.consumernode.dto.EventTransport;
 import ao.ucan.consumernode.dto.TipoEvento;
 import ao.ucan.consumernode.dto.SituacaoEnergeticaResponseDTO;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
-import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.kafka.core.KafkaTemplate;
 import ao.ucan.consumernode.config.KafkaFuncoes;
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -29,7 +26,6 @@ public class KafkaConsService
 {
     private final AppPropertiesConfig configApp;
     private static final String TOPICO = "energia.events";
-    private final KafkaTemplate<String, EventTransport> kafkaTemplate;
     private final KafkaFuncoes kafkaFuncoes;
     
     public void publicarNodeOnline() //quando arranca
@@ -57,8 +53,8 @@ public class KafkaConsService
         dados.put("deficitPorPrioridade", balanco.deficitPorPrioridade());
         dados.put("energiaDisponivelBatKwh", balanco.energiaDisponivelBatKwh());
         dados.put("espacoDisponivelBatKwh", balanco.espacoDisponivelBatKwh());
-        dados.put("potenciaMaxCarga", balanco.potenciaMaxCarga());
-        dados.put("potenciaMaxDescarga", balanco.potenciaMaxDescarga());
+        dados.put("potenciaMaxCarga", balanco.potenciaMaxCargaKw());
+        dados.put("potenciaMaxDescarga", balanco.potenciaMaxDescargaKw());
             dados.put("cargaNecessariaKwh", balanco.cargaNecessariaKwh());      // ← NOVO
     dados.put("descargaNecessariaKwh", balanco.descargaNecessariaKwh()); // ← NOVO
         kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_SURPLUS_DETECTED, null, dados);
@@ -78,8 +74,8 @@ public class KafkaConsService
 
         dados.put("energiaDisponivelBatKwh", balanco.energiaDisponivelBatKwh());
         dados.put("espacoDisponivelBatKwh", balanco.espacoDisponivelBatKwh());
-        dados.put("potenciaMaxCarga", balanco.potenciaMaxCarga());
-        dados.put("potenciaMaxDescarga", balanco.potenciaMaxDescarga());
+        dados.put("potenciaMaxCarga", balanco.potenciaMaxCargaKw());
+        dados.put("potenciaMaxDescarga", balanco.potenciaMaxDescargaKw());
             dados.put("cargaNecessariaKwh", balanco.cargaNecessariaKwh());      // ← NOVO
     dados.put("descargaNecessariaKwh", balanco.descargaNecessariaKwh()); // ← NOVO
         kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_DEFICIT_DETECTED, null, dados);
@@ -96,11 +92,11 @@ public class KafkaConsService
     dados.put("deficitPorPrioridade", Map.of());
     dados.put("energiaDisponivelBatKwh", balanco.energiaDisponivelBatKwh());
     dados.put("espacoDisponivelBatKwh", balanco.espacoDisponivelBatKwh());
-    dados.put("potenciaMaxCarga", balanco.potenciaMaxCarga());
-    dados.put("potenciaMaxDescarga", balanco.potenciaMaxDescarga());
+    dados.put("potenciaMaxCarga", balanco.potenciaMaxCargaKw());
+    dados.put("potenciaMaxDescarga", balanco.potenciaMaxDescargaKw());
         dados.put("cargaNecessariaKwh", balanco.cargaNecessariaKwh());      // ← NOVO
     dados.put("descargaNecessariaKwh", balanco.descargaNecessariaKwh()); // ← NOVO
-    kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_SURPLUS_DETECTED, null, dados);
+    kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_EQUILIBRIUM, null, dados);
 }
     
     public void publicarStorageActualizacao(SituacaoEnergeticaResponseDTO balanco)
@@ -109,8 +105,8 @@ public class KafkaConsService
         
         dados.put("energiaDisponivelBatKwh", balanco.energiaDisponivelBatKwh());
         dados.put("espacoDisponivelBatKwh", balanco.espacoDisponivelBatKwh());
-        dados.put("potenciaMaxCarga", balanco.potenciaMaxCarga());
-        dados.put("potenciaMaxDescarga", balanco.potenciaMaxDescarga());
+        dados.put("potenciaMaxCarga", balanco.potenciaMaxCargaKw());
+        dados.put("potenciaMaxDescarga", balanco.potenciaMaxDescargaKw());
         
         kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_STORAGE_UPDATED, null, dados);
         
@@ -129,6 +125,22 @@ public class KafkaConsService
 
     kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_STORAGE_UPDATED, null, dados);
 }
+    
+    public void publicarProducaoAtualizada(BigDecimal producaoKwh) {
+    Map<String, Object> dados = new HashMap<>();
+    dados.put("producaoKwh", producaoKwh);
+
+    kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_PRODUCTION_UPDATED, null, dados);
+}
+
+public void publicarConsumoAtualizado(BigDecimal consumoKwh) {
+    Map<String, Object> dados = new HashMap<>();
+    dados.put("consumoKwh", consumoKwh);
+
+    kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_CONSUMPTION_UPDATED, null, dados);
+}
+
+
     
    
 }

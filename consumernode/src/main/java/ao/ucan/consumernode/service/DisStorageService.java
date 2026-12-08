@@ -1,15 +1,14 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package ao.ucan.consumernode.service;
 
 import ao.ucan.consumernode.repository.DisStorageRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import ao.ucan.consumernode.model.DisStorage;
+import ao.ucan.consumernode.model.EstadoStorage;
 import ao.ucan.consumernode.dto.DisStorageRequestDTO;
 import ao.ucan.consumernode.dto.DisStorageResponseDTO;
+import ao.ucan.consumernode.dto.DispStorageEstadoRequestDTO;
+import ao.ucan.consumernode.dto.DispStorageEstadoResponseDTO;
 import java.util.List;
 import java.util.Optional;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
@@ -17,10 +16,7 @@ import ao.ucan.consumernode.event.DispositivoAlteradoEvent;
 import java.math.BigDecimal;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
-/**
- *
- * @author pradopc
- */
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -33,17 +29,16 @@ public class DisStorageService
     
     public DisStorageResponseDTO salvar(DisStorageRequestDTO dto)
     {
-        // ── Validações de negócio ──
-    if (dto.energArmazenada().compareTo(dto.capMax()) > 0) {
-        throw new IllegalArgumentException(
-            "energArmazenada (" + dto.energArmazenada()
-            + ") não pode exceder capMax (" + dto.capMax() + ")");
-    }
-    if (dto.reservMin().compareTo(dto.capMax()) > 0) {
-        throw new IllegalArgumentException(
-            "reservMin (" + dto.reservMin()
-            + ") não pode exceder capMax (" + dto.capMax() + ")");
-    }
+        if (dto.energArmazenada().compareTo(dto.capMax()) > 0) {
+            throw new IllegalArgumentException(
+                "energArmazenada (" + dto.energArmazenada()
+                + ") não pode exceder capMax (" + dto.capMax() + ")");
+        }
+        if (dto.reservMin().compareTo(dto.capMax()) > 0) {
+            throw new IllegalArgumentException(
+                "reservMin (" + dto.reservMin()
+                + ") não pode exceder capMax (" + dto.capMax() + ")");
+        }
     
        DisStorage modelStorage = new DisStorage();
        modelStorage.setNodeId(appProp.getNodeId());
@@ -52,15 +47,12 @@ public class DisStorageService
        modelStorage.setReservMin(dto.reservMin());
        modelStorage.setLimCarga(dto.limCarga());
        modelStorage.setLimDescarga(dto.limDescarga());
+       modelStorage.setEstado(EstadoStorage.ACTIVO);
        
        DisStorage storageSalvo = repository.save(modelStorage);
        publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.STORAGE));
 
-       
-       return new DisStorageResponseDTO(storageSalvo.getId(), storageSalvo.getNodeId(),
-               storageSalvo.getCapMax(), storageSalvo.getEnergArmazenada(),
-               storageSalvo.getReservMin(), storageSalvo.getLimCarga(),
-               storageSalvo.getLimDescarga());
+       return toResponse(storageSalvo);
     }
     
     public Boolean removerDisp(String id)
@@ -70,7 +62,7 @@ public class DisStorageService
         if(dispExists)
         {
             repository.deleteById(id);
-       publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.STORAGE));
+            publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.STORAGE));
             return true;
         }
         
@@ -83,13 +75,12 @@ public class DisStorageService
         
         if (dispositivo.isEmpty()) return null;
         
-        // ── Validações de negócio ──
-    if (dto.energArmazenada().compareTo(dto.capMax()) > 0) {
-        throw new IllegalArgumentException("energArmazenada não pode exceder capMax");
-    }
-    if (dto.reservMin().compareTo(dto.capMax()) > 0) {
-        throw new IllegalArgumentException("reservMin não pode exceder capMax");
-    }
+        if (dto.energArmazenada().compareTo(dto.capMax()) > 0) {
+            throw new IllegalArgumentException("energArmazenada não pode exceder capMax");
+        }
+        if (dto.reservMin().compareTo(dto.capMax()) > 0) {
+            throw new IllegalArgumentException("reservMin não pode exceder capMax");
+        }
         
         DisStorage dispositivoObtido = dispositivo.get();
         
@@ -100,12 +91,24 @@ public class DisStorageService
         dispositivoObtido.setLimDescarga(dto.limDescarga());
         
         repository.save(dispositivoObtido);
-       publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.STORAGE));
+        publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.STORAGE));
         
-        return new DisStorageResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
-                dispositivoObtido.getCapMax(), dispositivoObtido.getEnergArmazenada(),
-                dispositivoObtido.getReservMin(), dispositivoObtido.getLimCarga(),
-                dispositivoObtido.getLimDescarga());
+        return toResponse(dispositivoObtido);
+    }
+    
+    public DispStorageEstadoResponseDTO alterarEstado(String id, DispStorageEstadoRequestDTO dto)
+    {
+        Optional<DisStorage> dispositivo = repository.findById(id);
+        
+        if (dispositivo.isEmpty()) return null;
+        
+        DisStorage dispositivoObtido = dispositivo.get();
+        dispositivoObtido.setEstado(dto.estado());
+        
+        repository.save(dispositivoObtido);
+        publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.STORAGE));
+        
+        return new DispStorageEstadoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(), dispositivoObtido.getEstado());
     }
     
     public DisStorageResponseDTO getById(String id)
@@ -113,22 +116,24 @@ public class DisStorageService
         Optional<DisStorage> disById = repository.findById(id);
         if (disById.isEmpty()) return null;
         
-        DisStorage dispositivoObtido = disById.get();
-        
-        return new DisStorageResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
-                dispositivoObtido.getCapMax(), dispositivoObtido.getEnergArmazenada(),
-                dispositivoObtido.getReservMin(), dispositivoObtido.getLimCarga(),
-                dispositivoObtido.getLimDescarga());
+        return toResponse(disById.get());
     }
     
     public List<DisStorageResponseDTO> getAllDevices()
     {
-        List<DisStorage> todosDevices = repository.findAll();
-        
-        return todosDevices.stream()
-                .map(fnctn -> new DisStorageResponseDTO(fnctn.getId(), fnctn.getNodeId(),
-                        fnctn.getCapMax(), fnctn.getEnergArmazenada(), fnctn.getReservMin(),
-                        fnctn.getLimCarga(), fnctn.getLimDescarga()))
+        return repository.findAll().stream()
+                .map(this::toResponse)
+                .toList();
+    }
+    
+    private DisStorageResponseDTO toResponse(DisStorage d) {
+        return new DisStorageResponseDTO(d.getId(), d.getNodeId(), d.getCapMax(),
+                d.getEnergArmazenada(), d.getReservMin(), d.getLimCarga(), d.getLimDescarga(), d.getEstado());
+    }
+    
+    private List<DisStorage> baterasAtivas() {
+        return repository.findAll().stream()
+                .filter(d -> d.getEstado() == EstadoStorage.ACTIVO)
                 .toList();
     }
     
@@ -138,25 +143,21 @@ public class DisStorageService
         if (device.isEmpty()) return null;
         
         DisStorage storageDev = device.get();
+        if (storageDev.getEstado() != EstadoStorage.ACTIVO) return BigDecimal.ZERO;
         
-        BigDecimal energiaDisponivel = storageDev.getEnergArmazenada();
-        
-        return energiaDisponivel.subtract(storageDev.getReservMin()).max(BigDecimal.ZERO);
+        return storageDev.getEnergArmazenada().subtract(storageDev.getReservMin()).max(BigDecimal.ZERO);
     }
     
     public BigDecimal calcularAllEnergyDisp()
     {
-        List<DisStorage> todosDevices = repository.findAll();
-        
         BigDecimal energiaDisponivel = BigDecimal.ZERO;
         
-        for (DisStorage device : todosDevices) 
+        for (DisStorage device : baterasAtivas()) 
         {
             BigDecimal energia = device.getEnergArmazenada()
                 .subtract(device.getReservMin())
                 .max(BigDecimal.ZERO);
-
-                energiaDisponivel = energiaDisponivel.add(energia);
+            energiaDisponivel = energiaDisponivel.add(energia);
         }
         
         return energiaDisponivel;
@@ -168,25 +169,21 @@ public class DisStorageService
         if (device.isEmpty()) return null;
         
         DisStorage storageDev = device.get();
+        if (storageDev.getEstado() != EstadoStorage.ACTIVO) return BigDecimal.ZERO;
         
-        BigDecimal espacoDisponivel = storageDev.getCapMax();
-        
-        return espacoDisponivel.subtract(storageDev.getEnergArmazenada()).max(BigDecimal.ZERO);
+        return storageDev.getCapMax().subtract(storageDev.getEnergArmazenada()).max(BigDecimal.ZERO);
     }
     
     public BigDecimal calcularAllEspaceDisp()
     {
-        List<DisStorage> todosDevices = repository.findAll();
-        
         BigDecimal espacoDisponivel = BigDecimal.ZERO;
         
-        for (DisStorage device : todosDevices) 
+        for (DisStorage device : baterasAtivas()) 
         {
             BigDecimal espaco = device.getCapMax()
                 .subtract(device.getEnergArmazenada())
                 .max(BigDecimal.ZERO);
-
-                espacoDisponivel = espacoDisponivel.add(espaco);
+            espacoDisponivel = espacoDisponivel.add(espaco);
         }
         
         return espacoDisponivel;
@@ -194,29 +191,15 @@ public class DisStorageService
 
     public BigDecimal calcularPotenciaMaxCarga()
     {
-        List<DisStorage> todosDevices = repository.findAll();
-        
         BigDecimal potenciaMaxCarga = BigDecimal.ZERO;
-        
-        for (DisStorage todosDevice : todosDevices) 
-        {
-            potenciaMaxCarga = potenciaMaxCarga.add(todosDevice.getLimCarga());
-        }
-        
+        for (DisStorage d : baterasAtivas()) potenciaMaxCarga = potenciaMaxCarga.add(d.getLimCarga());
         return potenciaMaxCarga;
     }
     
     public BigDecimal calcularPotenciaMaxDescarga()
     {
-        List<DisStorage> todosDevices = repository.findAll();
-        
         BigDecimal potenciaMaxDescarga = BigDecimal.ZERO;
-        
-        for (DisStorage todosDevice : todosDevices) 
-        {
-            potenciaMaxDescarga = potenciaMaxDescarga.add(todosDevice.getLimDescarga());
-        }
-        
+        for (DisStorage d : baterasAtivas()) potenciaMaxDescarga = potenciaMaxDescarga.add(d.getLimDescarga());
         return potenciaMaxDescarga;
     }
     
@@ -225,82 +208,60 @@ public class DisStorageService
         BigDecimal restante = kwh;
         BigDecimal totalCarregado = BigDecimal.ZERO;
 
-        for (DisStorage bateria : repository.findAll()) {
+        for (DisStorage bateria : baterasAtivas()) {
             if (restante.signum() <= 0) break;
 
-            // Espaço disponível na bateria
             BigDecimal espaco = bateria.getCapMax().subtract(bateria.getEnergArmazenada());
-
-            // Limite de carga em energia: potência × intervalo
             BigDecimal limCargaKwh = bateria.getLimCarga().multiply(intervalo);
-
-            // Energia que pode ser carregada nesta bateria
             BigDecimal cargaPossivel = espaco.min(restante).min(limCargaKwh);
 
             if (cargaPossivel.signum() > 0) {
                 bateria.setEnergArmazenada(bateria.getEnergArmazenada().add(cargaPossivel));
-                repository.save(bateria);   // grava no MongoDB
+                repository.save(bateria);
                 restante = restante.subtract(cargaPossivel);
                 totalCarregado = totalCarregado.add(cargaPossivel);
 
-                log.info("Bateria carregada: {} kWh | nova energia: {} kWh",
-                    cargaPossivel, bateria.getEnergArmazenada());
+                log.info("Bateria carregada: {} kWh | nova energia: {} kWh", cargaPossivel, bateria.getEnergArmazenada());
             }
         }
 
-        if (totalCarregado.signum() > 0) {
-    publicarStorageAtualizado();   // publica ENERGY_STORAGE_UPDATED
-}
-
+        if (totalCarregado.signum() > 0) publicarStorageAtualizado();
         return totalCarregado;
     }
     
-    
-        public BigDecimal descarregar(BigDecimal kwh) {
+    public BigDecimal descarregar(BigDecimal kwh) {
         BigDecimal intervalo = appProp.getIntervaloHoras();
         BigDecimal restante = kwh;
         BigDecimal totalDescarregado = BigDecimal.ZERO;
 
-        for (DisStorage bateria : repository.findAll()) {
+        for (DisStorage bateria : baterasAtivas()) {
             if (restante.signum() <= 0) break;
 
-            // Energia acima da reserva mínima
-            BigDecimal disponivel = bateria.getEnergArmazenada()
-                .subtract(bateria.getReservMin())
-                .max(BigDecimal.ZERO);
-
-            // Limite de descarga em energia: potência × intervalo
+            BigDecimal disponivel = bateria.getEnergArmazenada().subtract(bateria.getReservMin()).max(BigDecimal.ZERO);
             BigDecimal limDescargaKwh = bateria.getLimDescarga().multiply(intervalo);
-
-            // Energia que pode ser descarregada nesta bateria
             BigDecimal descargaPossivel = disponivel.min(restante).min(limDescargaKwh);
 
             if (descargaPossivel.signum() > 0) {
                 bateria.setEnergArmazenada(bateria.getEnergArmazenada().subtract(descargaPossivel));
-                repository.save(bateria);   // grava no MongoDB
+                repository.save(bateria);
                 restante = restante.subtract(descargaPossivel);
                 totalDescarregado = totalDescarregado.add(descargaPossivel);
 
-                log.info("Bateria descarregada: {} kWh | nova energia: {} kWh",
-                    descargaPossivel, bateria.getEnergArmazenada());
+                log.info("Bateria descarregada: {} kWh | nova energia: {} kWh", descargaPossivel, bateria.getEnergArmazenada());
             }
         }
 
-        if (totalDescarregado.signum() > 0) {
-            publicarStorageAtualizado();   // publica UMA vez, no fim
-        }
-
+        if (totalDescarregado.signum() > 0) publicarStorageAtualizado();
         return totalDescarregado;
     }
     
-        private void publicarStorageAtualizado() {
-    kafkaConsService.publicarStorageActualizadoPorValores(
-        appProp.getNodeId(),
-        calcularAllEnergyDisp(),
-        calcularAllEspaceDisp(),
-        calcularPotenciaMaxCarga(),
-        calcularPotenciaMaxDescarga()
-    );
-}
-    
+    private void publicarStorageAtualizado() {
+        kafkaConsService.publicarStorageActualizadoPorValores(
+            appProp.getNodeId(),
+            calcularAllEnergyDisp(),
+            calcularAllEspaceDisp(),
+            calcularPotenciaMaxCarga(),
+            calcularPotenciaMaxDescarga()
+        );
+    }
 }

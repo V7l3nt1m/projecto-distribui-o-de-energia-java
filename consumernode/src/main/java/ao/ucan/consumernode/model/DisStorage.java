@@ -48,6 +48,9 @@ public class DisStorage
     @DecimalMin("0.01")
     private BigDecimal limDescarga;
     
+    @NotNull
+    private EstadoStorage estado = EstadoStorage.ACTIVO;
+    
     @CreatedDate
     private Instant createdAt;
 

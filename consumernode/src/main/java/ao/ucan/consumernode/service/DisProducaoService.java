@@ -45,7 +45,7 @@ public class DisProducaoService
        
        DisProducao producaoSalvo = repository.save(modelProducao);
        publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.PRODUCAO));
-
+       
        
        return new DisProducaoResponseDTO(producaoSalvo.getId(), producaoSalvo.getNodeId(),
                producaoSalvo.getNome(), producaoSalvo.getCapacidade(),
@@ -78,6 +78,8 @@ public class DisProducaoService
         dispositivoObtido.setNome(dto.nome());
         dispositivoObtido.setCapacidade(dto.capacidade());
         dispositivoObtido.setProdAtual(dto.prodAtual());
+        dispositivoObtido.setPerfilInicio(dto.perfilInicio());
+        dispositivoObtido.setPerfilFim(dto.perfilFim());
         
         repository.save(dispositivoObtido);
         publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.PRODUCAO));

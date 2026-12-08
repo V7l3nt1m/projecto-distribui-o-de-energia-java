@@ -27,21 +27,18 @@ public class KafkaProdService {
         payload.put("offeredKwh", kwh);
 
         EventTransport evt = new EventTransport(
-        UUID.randomUUID().toString(),
-        correlationId,
-        TipoEvento.ENERGY_OFFER_CREATED,
-        SOURCE,
-        Instant.now(),
-        payload
-    );
+            UUID.randomUUID().toString(), correlationId, TipoEvento.ENERGY_OFFER_CREATED,
+            SOURCE, Instant.now(), payload, null
+        );
 
-        kafkaTemplate.send(TOPICO, SOURCE, evt)
+        String chave = correlationId != null ? correlationId : SOURCE;
+
+        kafkaTemplate.send(TOPICO, chave, evt)   // ← chave variável em vez de SOURCE fixo
             .whenComplete((r, ex) -> {
                 if (ex != null) {
                     log.error("Falha ao publicar oferta: {}", ex.getMessage());
                 } else {
-                    log.info("Oferta publicada: {} kWh | correlationId={} | offset={}",
-                            kwh, correlationId, r.getRecordMetadata().offset());
+                    log.info("Oferta publicada: {} kWh | correlationId={} | offset={}", kwh, correlationId, r.getRecordMetadata().offset());
                 }
             });
     }

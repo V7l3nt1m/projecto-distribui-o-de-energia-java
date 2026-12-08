@@ -17,13 +17,13 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class KafkaProdService {
 
-    private static final String TOPICO = "energia.events";
+    private static final String TOPICO_BROADCAST = "energia.events";
     private static final String SOURCE = "coordinator";
 
     private final KafkaTemplate<String, EventTransport> kafkaTemplate;
 
     // ─────────────────────────────────────────────────────────────
-    // 1. PEDIDO À CENTRAL
+    // 1. PEDIDO À CENTRAL — broadcast (só Central consome, nodes não)
     // ─────────────────────────────────────────────────────────────
     public void publicarPedidoCentral(String correlationId, BigDecimal kwh,
                                        String nodeId, int prioridade) {
@@ -32,48 +32,86 @@ public class KafkaProdService {
         dados.put("requesterNodeId", nodeId);
         dados.put("priority", prioridade);
 
-        publicar(TipoEvento.ENERGY_REQUEST_CREATED, correlationId, dados);
+        publicarBroadcast(TipoEvento.ENERGY_REQUEST_CREATED, correlationId, dados);
     }
 
     // ─────────────────────────────────────────────────────────────
-    // 2. ALOCAÇÃO CONFIRMADA
+    // 2. ALOCAÇÃO CONFIRMADA — dirigida ao node específico
     // ─────────────────────────────────────────────────────────────
-    public void publicarAlocacaoConfirmada(String nodeId, BigDecimal satisfeitoKwh,
-                                            BigDecimal naoSatisfeitoKwh) {
+    public void publicarAlocacaoConfirmada(String nodeId,
+                                        BigDecimal energiaRecebidaKwh,
+                                        BigDecimal energiaCedidaKwh,
+                                        BigDecimal cargaBateriaKwh,
+                                        BigDecimal descargaBateriaKwh,
+                                        BigDecimal naoSatisfeitoKwh) {
         Map<String, Object> dados = new HashMap<>();
         dados.put("nodeId", nodeId);
-        dados.put("satisfeitoKwh", satisfeitoKwh);
+        dados.put("energiaRecebidaKwh", energiaRecebidaKwh);
+        dados.put("energiaCedidaKwh", energiaCedidaKwh);
+        dados.put("cargaBateriaKwh", cargaBateriaKwh);
+        dados.put("descargaBateriaKwh", descargaBateriaKwh);
         dados.put("naoSatisfeitoKwh", naoSatisfeitoKwh);
 
-        publicar(TipoEvento.ENERGY_ALLOCATION_CONFIRMED, null, dados);
+        publicarParaNode(nodeId, TipoEvento.ENERGY_ALLOCATION_CONFIRMED, null, dados);
     }
 
     // ─────────────────────────────────────────────────────────────
-    // 3. NÓ INDISPONÍVEL
+    // 3. NÓ INDISPONÍVEL — broadcast (é sobre outro node, não dirigida a ele)
     // ─────────────────────────────────────────────────────────────
     public void publicarNodeUnavailable(String nodeId) {
         Map<String, Object> dados = new HashMap<>();
         dados.put("nodeId", nodeId);
         dados.put("motivo", "heartbeat-timeout");
 
-        publicar(TipoEvento.ENERGY_NODE_UNAVAILABLE, null, dados);
+        publicarBroadcast(TipoEvento.ENERGY_NODE_UNAVAILABLE, null, dados);
     }
 
     // ─────────────────────────────────────────────────────────────
-    // Método genérico interno
+    // 4. INSTRUÇÕES DE CARGA/DESCARGA — dirigidas ao node específico
     // ─────────────────────────────────────────────────────────────
-    private void publicar(TipoEvento tipo, String correlationId, Map<String, Object> dados) {
-        
+    public void publicarInstrucaoCarga(String nodeId, BigDecimal kwh) {
+        Map<String, Object> dados = new HashMap<>();
+        dados.put("nodeId", nodeId);
+        dados.put("cargaKwh", kwh);
+        publicarParaNode(nodeId, TipoEvento.ENERGY_STORAGE_CHARGE, null, dados);
+    }
+
+    public void publicarInstrucaoDescarga(String nodeId, BigDecimal kwh) {
+        Map<String, Object> dados = new HashMap<>();
+        dados.put("nodeId", nodeId);
+        dados.put("descargaKwh", kwh);
+        publicarParaNode(nodeId, TipoEvento.ENERGY_STORAGE_DISCHARGE, null, dados);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Tópico dedicado por node — só esse node subscreve isto
+    // ─────────────────────────────────────────────────────────────
+    private String topicoDoNode(String nodeId) {
+        return "energia.node." + nodeId + ".commands";
+    }
+
+    private void publicarParaNode(String nodeId, TipoEvento tipo, String correlationId, Map<String, Object> dados) {
         EventTransport evt = new EventTransport(
-            UUID.randomUUID().toString(),
-            correlationId,
-            tipo,
-            SOURCE,
-            Instant.now(),
-            dados
+            UUID.randomUUID().toString(), correlationId, tipo, SOURCE, Instant.now(), dados, null
         );
 
-        kafkaTemplate.send(TOPICO, SOURCE, evt)
+        String topico = topicoDoNode(nodeId);
+        kafkaTemplate.send(topico, nodeId, evt)
+                .whenComplete((r, ex) -> {
+                    if (ex != null) {
+                        log.error("Falha ao publicar {} para {}: {}", tipo, nodeId, ex.getMessage());
+                    } else {
+                        log.info("Publicado {} | tópico={} | offset={}", tipo, topico, r.getRecordMetadata().offset());
+                    }
+                });
+    }
+
+    private void publicarBroadcast(TipoEvento tipo, String correlationId, Map<String, Object> dados) {
+        EventTransport evt = new EventTransport(
+            UUID.randomUUID().toString(), correlationId, tipo, SOURCE, Instant.now(), dados, null
+        );
+
+        kafkaTemplate.send(TOPICO_BROADCAST, SOURCE, evt)
                 .whenComplete((r, ex) -> {
                     if (ex != null) {
                         log.error("Falha ao publicar {}: {}", tipo, ex.getMessage());
@@ -82,18 +120,4 @@ public class KafkaProdService {
                     }
                 });
     }
-    
-    public void publicarInstrucaoCarga(String nodeId, BigDecimal kwh) {
-    Map<String, Object> dados = new HashMap<>();
-    dados.put("nodeId", nodeId);
-    dados.put("cargaKwh", kwh);
-    publicar(TipoEvento.ENERGY_STORAGE_CHARGE, null, dados);
-}
-
-public void publicarInstrucaoDescarga(String nodeId, BigDecimal kwh) {
-    Map<String, Object> dados = new HashMap<>();
-    dados.put("nodeId", nodeId);
-    dados.put("descargaKwh", kwh);
-    publicar(TipoEvento.ENERGY_STORAGE_DISCHARGE, null, dados);
-}
 }

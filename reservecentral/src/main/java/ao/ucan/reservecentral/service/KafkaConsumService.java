@@ -30,7 +30,7 @@ public class KafkaConsumService
     private final Set<String> eventIdsProcessados = ConcurrentHashMap.newKeySet();
     private static final String TOPIC = "energia.events";
     
-    @KafkaListener(topics = TOPIC, groupId = "reserve-central")
+    @KafkaListener(topics = TOPIC, groupId = "reserve-central", concurrency = "3")
     public void onEvent(EventTransport evt) 
     {
         // Deduplicação

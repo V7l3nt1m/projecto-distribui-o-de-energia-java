@@ -9,5 +9,6 @@ public record EventTransport(
     TipoEvento tipo,
     String sourceNodeId,
     Instant timestamp,
-    Map<String, Object> dados
+    Map<String, Object> dados,
+    Long versao
 ) {}

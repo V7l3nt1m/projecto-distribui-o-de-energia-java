@@ -5,6 +5,7 @@ import ao.ucan.consumernode.dto.EventTransport;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -17,22 +18,25 @@ public class KafkaFuncoes {
 
     private final AppPropertiesConfig config;
     private final KafkaTemplate<String, EventTransport> kafkaTemplate;
+    private final AtomicLong versao = new AtomicLong(0);
 
     public void publicar(
             String topico,
             TipoEvento tipo,
             String correlationId,
             Map<String, Object> dados) {
-
+        
         String nodeId = config.getNodeId();
-
+        long v = versao.incrementAndGet();
+        
         EventTransport evento = new EventTransport(
     UUID.randomUUID().toString(),
     correlationId,
     tipo,
     nodeId,
     Instant.now(),
-    dados
+    dados,
+    v
 );
 
         kafkaTemplate.send(topico, nodeId, evento)

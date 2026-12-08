@@ -40,23 +40,31 @@ public class BalancoService
     private final KafkaConsService kafkaConsService;
 
     @EventListener
-    public void aoAlterarDispositivo(DispositivoAlteradoEvent event)
-    {
-        try {
-            if (event.tipo() == DispositivoAlteradoEvent.TipoDispositivoAlterado.STORAGE) 
-            {
-                publicarStorageUpdate();
-            }
-            else
-            {
+public void aoAlterarDispositivo(DispositivoAlteradoEvent event) {
+    try {
+        switch (event.tipo()) {
+            case PRODUCAO -> {
+                BigDecimal producao = disProducaoService.getProducaoAtualKwh(appPropriedades.getIntervaloHoras());
+                kafkaConsService.publicarProducaoAtualizada(producao);
                 publicarEstadoEnergetico();
             }
-        } catch (Exception e) 
-        {
-            log.error("Falha ao publicar evento Kafka após alteração de dispositivo no node {}",
-                    appPropriedades.getNodeId(), e);
+            case CONSUMO -> {
+                BigDecimal consumo = disConsumoService.getConsumoAtualKwh(appPropriedades.getIntervaloHoras());
+                kafkaConsService.publicarConsumoAtualizado(consumo);
+                publicarEstadoEnergetico();
+            }
+            case STORAGE -> {
+                publicarStorageUpdate();
+                publicarEstadoEnergetico();
+            }
         }
+    } catch (Exception e) {
+        log.error("Falha ao publicar evento Kafka após alteração de dispositivo no node {}",
+                appPropriedades.getNodeId(), e);
     }
+}
+    
+    
     
     public SituacaoEnergeticaResponseDTO balancoAtualNode() {
     BigDecimal intervalo = appPropriedades.getIntervaloHoras();

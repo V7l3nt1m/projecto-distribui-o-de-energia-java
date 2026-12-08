@@ -23,13 +23,27 @@ public class KafkaConsService {
     private final RequisicaoService requisicaoService;
     private final Set<String> eventIdsProcessados = ConcurrentHashMap.newKeySet();
     private static final String TOPIC = "energia.events";
+    private final Map<String, Long> ultimaVersaoPorNo = new ConcurrentHashMap<>();
+    private final AllocationService allocationService;
 
-    @KafkaListener(topics = TOPIC, groupId = "coordinator")
+    @KafkaListener(topics = TOPIC, groupId = "coordinator", concurrency = "3")
     public void onEvent(EventTransport evt) {
         // Deduplicação
         if (!eventIdsProcessados.add(evt.eventId())) {
             log.debug("Evento duplicado ignorado: {}", evt.eventId());
             return;
+        }
+        
+                // ── Verificação de versão (ordem) ──
+        Long ultimaVersao = ultimaVersaoPorNo.get(evt.sourceNodeId());
+        
+        if (ultimaVersao != null && evt.versao() != null && evt.versao() <= ultimaVersao) {
+            log.warn("Evento antigo ignorado: nó={} | versão={} | última={}",
+                    evt.sourceNodeId(), evt.versao(), ultimaVersao);
+            return;
+        }
+        if (evt.versao() != null) {
+            ultimaVersaoPorNo.put(evt.sourceNodeId(), evt.versao());
         }
 
         log.info("Evento recebido: {} de {}", evt.tipo(), evt.sourceNodeId());
@@ -41,6 +55,7 @@ public class KafkaConsService {
             case ENERGY_DEFICIT_DETECTED -> onDeficit(evt);
             case ENERGY_STORAGE_UPDATED -> onStorageUpdated(evt);
             case ENERGY_OFFER_CREATED -> requisicaoService.onOffer(evt);
+            case ENERGY_EQUILIBRIUM -> onEquilibrio(evt);
             default -> log.debug("Tipo ignorado: {}", evt.tipo());
         }
     }
@@ -95,6 +110,7 @@ public class KafkaConsService {
 
         coordenadorService.registarOuActualizar(node);
         log.info("Surplus de {}: {} kWh", nodeId, node.getQtdExcedentekwh());
+        allocationService.alocar();
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -127,6 +143,7 @@ public class KafkaConsService {
         coordenadorService.registarOuActualizar(node);
         log.info("Deficit de {}: {} kWh | por prioridade: {}",
                 nodeId, node.getQtdDeficitKwh(), node.getDeficitPorPrioridade());
+        allocationService.alocar();
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -141,7 +158,23 @@ public class KafkaConsService {
 
         coordenadorService.registarOuActualizar(node);
         log.info("Storage de {}: {} kWh disponíveis", nodeId, node.getEnergiaDisponivelBatKwh());
+        allocationService.alocar();
     }
+    
+    private void onEquilibrio(EventTransport evt) {
+    String nodeId = evt.sourceNodeId();
+    EstadoNode node = obterOuCriar(nodeId);
+    node.setProducaoKwh(toBigDecimal(evt.dados().get("producaoKwh")));
+    node.setConsumoKwh(toBigDecimal(evt.dados().get("consumoKwh")));
+    node.setQtdExcedentekwh(BigDecimal.ZERO);
+    node.setQtdDeficitKwh(BigDecimal.ZERO);
+    node.setDeficitPorPrioridade(new TreeMap<>());
+    actualizarBaterias(node, evt.dados());
+    node.setUltimoSinal(Instant.now());
+    node.setVivo(true);
+    coordenadorService.registarOuActualizar(node);
+    allocationService.alocar();
+}
 
     // ─────────────────────────────────────────────────────────────
     // Helpers privados

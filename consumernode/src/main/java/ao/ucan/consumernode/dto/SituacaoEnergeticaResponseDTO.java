@@ -16,8 +16,8 @@ public record SituacaoEnergeticaResponseDTO(
     Map<Integer, BigDecimal> deficitPorPrioridade,
     BigDecimal energiaDisponivelBatKwh,
     BigDecimal espacoDisponivelBatKwh,
-    BigDecimal potenciaMaxCarga,
-    BigDecimal potenciaMaxDescarga,
+    BigDecimal potenciaMaxCargaKw,
+    BigDecimal potenciaMaxDescargaKw,
     BigDecimal cargaNecessariaKwh,
     BigDecimal descargaNecessariaKwh
 ) {}

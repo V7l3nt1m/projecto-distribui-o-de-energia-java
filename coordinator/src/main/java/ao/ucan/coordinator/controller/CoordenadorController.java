@@ -5,12 +5,14 @@
 package ao.ucan.coordinator.controller;
 
 import ao.ucan.coordinator.dto.ResultadoGlobalDTO;
+import ao.ucan.coordinator.model.AlocacaoHistorico;
 import ao.ucan.coordinator.model.EstadoNode;
 import ao.ucan.coordinator.service.AllocationService;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ao.ucan.coordinator.service.CoordenadorService;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,6 +27,7 @@ public class CoordenadorController
 {
     private final CoordenadorService coordenadorService;
     private final AllocationService allocationService;  
+    
     
     public CoordenadorController(CoordenadorService coordenadorService, AllocationService allocationService)
     {
@@ -76,5 +79,10 @@ public class CoordenadorController
         return Map.of(
             "totalEspacoDisp", coordenadorService.totalEspacoDisponivel()
         );
+    }
+    
+        @GetMapping("/historico")
+    public List<AlocacaoHistorico> historico() {
+        return allocationService.historicoAll();
     }
 }

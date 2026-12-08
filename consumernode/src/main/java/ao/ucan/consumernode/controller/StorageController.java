@@ -6,6 +6,8 @@ package ao.ucan.consumernode.controller;
 
 import ao.ucan.consumernode.dto.DisStorageRequestDTO;
 import ao.ucan.consumernode.dto.DisStorageResponseDTO;
+import ao.ucan.consumernode.dto.DispStorageEstadoRequestDTO;
+import ao.ucan.consumernode.dto.DispStorageEstadoResponseDTO;
 import ao.ucan.consumernode.service.DisStorageService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -13,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -75,5 +78,15 @@ public class StorageController
         if(actualizado == null) return ResponseEntity.notFound().build();
         
         return ResponseEntity.status(HttpStatus.OK).body(actualizado);
+    }
+    
+    @PatchMapping("/estado/{id}")
+    public ResponseEntity<DispStorageEstadoResponseDTO> alterarEstado(@PathVariable String id, @Valid @RequestBody DispStorageEstadoRequestDTO dto)
+    {
+        DispStorageEstadoResponseDTO resposta = service.alterarEstado(id, dto);
+        
+        if(resposta == null) return ResponseEntity.notFound().build();
+        
+        return ResponseEntity.status(HttpStatus.OK).body(resposta);
     }
 }

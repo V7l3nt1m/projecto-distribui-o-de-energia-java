@@ -1,5 +1,6 @@
 package ao.ucan.consumernode.dto;
 
+import ao.ucan.consumernode.model.EstadoStorage;
 import java.math.BigDecimal;
 
 public record DisStorageResponseDTO(
@@ -9,5 +10,6 @@ public record DisStorageResponseDTO(
     BigDecimal energArmazenada,
     BigDecimal reservMin,
     BigDecimal limCarga,
-    BigDecimal limDescarga
+    BigDecimal limDescarga,
+    EstadoStorage estado
 ) {}
