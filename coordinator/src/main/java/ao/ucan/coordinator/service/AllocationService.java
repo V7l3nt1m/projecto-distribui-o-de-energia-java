@@ -509,8 +509,10 @@ public class AllocationService {
                 .map(e -> e.getKey() + "=" + norm(e.getValue()))
                 .collect(Collectors.joining(","));
         String sig = String.join("|", norm(n.getProducaoKwh()), norm(n.getConsumoKwh()),
-                norm(n.getQtdExcedentekwh()), norm(deficit), prioSig,
-                norm(n.getPotenciaMaxCarga()), norm(n.getPotenciaMaxDescarga()));
+            norm(n.getQtdExcedentekwh()), norm(deficit), prioSig,
+            norm(n.getPotenciaMaxCarga()), norm(n.getPotenciaMaxDescarga()),
+            norm(n.getEspacoDisponivelBatKwh()),      // ← NOVO
+            norm(n.getEnergiaDisponivelBatKwh()));    // ← NOVO
 
         return new NodeSnap(n.getNodeId(), nz(n.getQtdExcedentekwh()), deficit, prio,
                 nz(n.getEnergiaDisponivelBatKwh()), nz(n.getEspacoDisponivelBatKwh()),
