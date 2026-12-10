@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
 import ao.ucan.consumernode.event.DispositivoAlteradoEvent;
+import ao.ucan.consumernode.exception.RecursoNaoEncontradoException;
 import java.math.BigDecimal;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -71,9 +72,8 @@ public class DisStorageService
     
     public DisStorageResponseDTO actualizarById(String id, DisStorageRequestDTO dto)
     {
-        Optional<DisStorage> dispositivo = repository.findById(id);
-        
-        if (dispositivo.isEmpty()) return null;
+        DisStorage dispositivoObtido = repository.findById(id)
+        .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Storage não encontrado: " + id));
         
         if (dto.energArmazenada().compareTo(dto.capMax()) > 0) {
             throw new IllegalArgumentException("energArmazenada não pode exceder capMax");
@@ -81,9 +81,7 @@ public class DisStorageService
         if (dto.reservMin().compareTo(dto.capMax()) > 0) {
             throw new IllegalArgumentException("reservMin não pode exceder capMax");
         }
-        
-        DisStorage dispositivoObtido = dispositivo.get();
-        
+                
         dispositivoObtido.setCapMax(dto.capMax());
         dispositivoObtido.setEnergArmazenada(dto.energArmazenada());
         dispositivoObtido.setReservMin(dto.reservMin());
@@ -98,11 +96,9 @@ public class DisStorageService
     
     public DispStorageEstadoResponseDTO alterarEstado(String id, DispStorageEstadoRequestDTO dto)
     {
-        Optional<DisStorage> dispositivo = repository.findById(id);
+        DisStorage dispositivoObtido = repository.findById(id)
+        .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Storage não encontrado: " + id));
         
-        if (dispositivo.isEmpty()) return null;
-        
-        DisStorage dispositivoObtido = dispositivo.get();
         dispositivoObtido.setEstado(dto.estado());
         
         repository.save(dispositivoObtido);
@@ -113,10 +109,10 @@ public class DisStorageService
     
     public DisStorageResponseDTO getById(String id)
     {
-        Optional<DisStorage> disById = repository.findById(id);
-        if (disById.isEmpty()) return null;
+        DisStorage disById = repository.findById(id)
+        .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Storage não encontrado: " + id));
         
-        return toResponse(disById.get());
+        return toResponse(disById);
     }
     
     public List<DisStorageResponseDTO> getAllDevices()
@@ -139,10 +135,10 @@ public class DisStorageService
     
     public BigDecimal calcularEnergyDispById(String id)
     {
-        Optional<DisStorage> device = repository.findById(id);
-        if (device.isEmpty()) return null;
+         DisStorage storageDev = repository.findById(id)
+        .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Storage não encontrado: " + id));
         
-        DisStorage storageDev = device.get();
+
         if (storageDev.getEstado() != EstadoStorage.ACTIVO) return BigDecimal.ZERO;
         
         return storageDev.getEnergArmazenada().subtract(storageDev.getReservMin()).max(BigDecimal.ZERO);
@@ -165,10 +161,10 @@ public class DisStorageService
     
     public BigDecimal calcularEspaceDispById(String id)
     {
-        Optional<DisStorage> device = repository.findById(id);
-        if (device.isEmpty()) return null;
+        DisStorage storageDev = repository.findById(id)
+        .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Storage não encontrado: " + id));
         
-        DisStorage storageDev = device.get();
+        
         if (storageDev.getEstado() != EstadoStorage.ACTIVO) return BigDecimal.ZERO;
         
         return storageDev.getCapMax().subtract(storageDev.getEnergArmazenada()).max(BigDecimal.ZERO);
@@ -203,7 +199,7 @@ public class DisStorageService
         return potenciaMaxDescarga;
     }
     
-    public BigDecimal carregar(BigDecimal kwh) {
+    public synchronized BigDecimal carregar(BigDecimal kwh) {
         BigDecimal intervalo = appProp.getIntervaloHoras();
         BigDecimal restante = kwh;
         BigDecimal totalCarregado = BigDecimal.ZERO;
@@ -229,7 +225,7 @@ public class DisStorageService
         return totalCarregado;
     }
     
-    public BigDecimal descarregar(BigDecimal kwh) {
+    public synchronized BigDecimal descarregar(BigDecimal kwh) {
         BigDecimal intervalo = appProp.getIntervaloHoras();
         BigDecimal restante = kwh;
         BigDecimal totalDescarregado = BigDecimal.ZERO;
@@ -256,12 +252,8 @@ public class DisStorageService
     }
     
     private void publicarStorageAtualizado() {
-        kafkaConsService.publicarStorageActualizadoPorValores(
-            appProp.getNodeId(),
-            calcularAllEnergyDisp(),
-            calcularAllEspaceDisp(),
-            calcularPotenciaMaxCarga(),
-            calcularPotenciaMaxDescarga()
-        );
+        // Estado completo: BalancoService publica STORAGE_UPDATED + SURPLUS/DEFICIT/EQUILIBRIUM
+        publisher.publishEvent(new DispositivoAlteradoEvent(
+            appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.STORAGE));
     }
 }

@@ -7,8 +7,10 @@ import ao.ucan.consumernode.dto.DisConsumoRequestDTO;
 import ao.ucan.consumernode.dto.DisConsumoResponseDTO;
 import ao.ucan.consumernode.dto.DispConsumoEstadoRequestDTO;
 import ao.ucan.consumernode.dto.DispConsumoEstadoResponseDTO;
+import ao.ucan.consumernode.exception.RecursoNaoEncontradoException;
 import ao.ucan.consumernode.service.DisConsumoService;
 import jakarta.validation.Valid;
+import java.net.URI;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 
 /**
@@ -29,67 +32,49 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/consumodevice")
-public class ConsumoController 
+public class ConsumoController
 {
     private final DisConsumoService service;
-    
-    public ConsumoController(DisConsumoService service)
-    {
-        this.service = service;
-    }
-    
+
+    public ConsumoController(DisConsumoService service) { this.service = service; }
+
     @GetMapping
-    public List<DisConsumoResponseDTO> findAll()
-    {
-        return service.getAllDevices();
-    }
-   
-    
+    public List<DisConsumoResponseDTO> findAll() { return service.getAllDevices(); }
+
     @GetMapping("/{id}")
     public ResponseEntity<DisConsumoResponseDTO> buscarPorId(@PathVariable String id)
     {
-        DisConsumoResponseDTO deviceResponse = service.getById(id);
-        
-        return ResponseEntity.ok(deviceResponse);
+        return ResponseEntity.ok(service.getById(id)); // lança 404 sozinho agora
     }
-    
+
     @PostMapping("/create")
     public ResponseEntity<DisConsumoResponseDTO> save(@Valid @RequestBody DisConsumoRequestDTO dto)
     {
         DisConsumoResponseDTO resposta = service.salvar(dto);
-        
-        return ResponseEntity.status(HttpStatus.OK).body(resposta);
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/consumodevice/{id}")
+                .buildAndExpand(resposta.id())
+                .toUri();
+        return ResponseEntity.created(location).body(resposta);
     }
-    
+
     @DeleteMapping("/{id}")
-    public ResponseEntity<DisConsumoResponseDTO> removeDeviceId(@PathVariable String id)
+    public ResponseEntity<Void> removeDeviceId(@PathVariable String id)
     {
         Boolean resposta = service.removerDisp(id);
-        
         if (resposta) return ResponseEntity.noContent().build();
-        
-        return ResponseEntity.notFound().build();
+        throw new RecursoNaoEncontradoException("Dispositivo de consumo não encontrado: " + id);
     }
-    
+
     @PutMapping("/{id}")
     public ResponseEntity<DisConsumoResponseDTO> actualizarById(@PathVariable String id, @Valid @RequestBody DisConsumoRequestDTO dto)
     {
-        DisConsumoResponseDTO actualizado = service.actualizarById(id, dto);
-        
-        if(actualizado == null) return ResponseEntity.notFound().build();
-        
-        return ResponseEntity.status(HttpStatus.OK).body(actualizado);
+        return ResponseEntity.ok(service.actualizarById(id, dto));
     }
-    
+
     @PatchMapping("/estado/{id}")
     public ResponseEntity<DispConsumoEstadoResponseDTO> alterarEstado(@PathVariable String id, @Valid @RequestBody DispConsumoEstadoRequestDTO dto)
     {
-        DispConsumoEstadoResponseDTO respostaDto = service.alterarEstado(id, dto);
-        
-        if(respostaDto == null) return ResponseEntity.notFound().build();
-        
-        return ResponseEntity.status(HttpStatus.OK).body(respostaDto);
+        return ResponseEntity.ok(service.alterarEstado(id, dto));
     }
-    
-    
 }

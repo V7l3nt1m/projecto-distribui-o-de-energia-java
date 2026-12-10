@@ -10,7 +10,8 @@ public record EventTransport(
     String sourceNodeId,
     Instant timestamp,
     Map<String, Object> dados,
-    Long versao
+    Long versao,
+    String incarnationId
 ) 
 {
 }

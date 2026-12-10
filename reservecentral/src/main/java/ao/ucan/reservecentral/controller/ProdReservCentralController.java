@@ -39,10 +39,10 @@ public class ProdReservCentralController {
     }
 
     @GetMapping
-    public ResponseEntity<ProdReservCentralResponseDTO> dadosCentral() 
+    public ResponseEntity<ProdReservCentralResponseDTO> dadosCentral()
     {
         ProdReservCentralResponseDTO resp = service.dadosCentral();
-        
+        if (resp == null) return ResponseEntity.notFound().build();   // base vazia
         return ResponseEntity.ok(resp);
     }
     

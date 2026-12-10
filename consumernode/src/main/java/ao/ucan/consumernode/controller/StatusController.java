@@ -19,39 +19,26 @@ import ao.ucan.consumernode.service.BalancoService;
  */
 @RestController
 @RequestMapping("/api/consumernode")
-public class StatusController 
+public class StatusController
 {
     private final AppPropertiesConfig appProp;
-    private final Integer serverPort;
     private final BalancoService balancoService;
-    
-    public StatusController(BalancoService balancoService,
-            AppPropertiesConfig appProp,
-            @Value("${server.port}") Integer serverPort)
+
+    @Value("${server.port}")
+    private Integer serverPort;
+
+    public StatusController(BalancoService balancoService, AppPropertiesConfig appProp)
     {
         this.balancoService = balancoService;
         this.appProp = appProp;
-        this.serverPort = serverPort;
     }
-    
-    @Value("${server.port}")
-    private Integer ServerPort;
-    
+
     @GetMapping("/status")
-    public String status()
-    {
-        return "Consumer Node :"+ServerPort+" NodeId -> "+appProp.getNodeId();
-    }
-    
+    public String status() { return "Consumer Node :" + serverPort + " NodeId -> " + appProp.getNodeId(); }
+
     @GetMapping("/balanco")
-    public SituacaoEnergeticaResponseDTO balancoEnergetico()
-    {
-        return balancoService.balancoAtualNode();
-    }
-    
+    public SituacaoEnergeticaResponseDTO balancoEnergetico() { return balancoService.balancoAtualNode(); }
+
     @GetMapping("/getAll")
-    public TodosDevicesNodeResponseDTO getAllDevicesNode()
-    {
-        return balancoService.getAllDevices();
-    }
+    public TodosDevicesNodeResponseDTO getAllDevicesNode() { return balancoService.getAllDevices(); }
 }

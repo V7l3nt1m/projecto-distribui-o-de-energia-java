@@ -13,7 +13,6 @@ import ao.ucan.consumernode.dto.DisConsumoResponseDTO;
 import ao.ucan.consumernode.dto.DispConsumoEstadoRequestDTO;
 import ao.ucan.consumernode.dto.DispConsumoEstadoResponseDTO;
 import java.util.List;
-import java.util.Optional;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
 import ao.ucan.consumernode.model.EstadoConsumo;
 import java.math.BigDecimal;
@@ -21,6 +20,7 @@ import java.time.LocalTime;
 import java.util.Comparator;
 import org.springframework.context.ApplicationEventPublisher;
 import ao.ucan.consumernode.event.DispositivoAlteradoEvent;
+import ao.ucan.consumernode.exception.RecursoNaoEncontradoException;
 
 
 /**
@@ -76,12 +76,9 @@ public class DisConsumoService
     
     public DisConsumoResponseDTO actualizarById(String id, DisConsumoRequestDTO dto)
     {
-        Optional<DisConsumo> dispositivo = repository.findById(id);
-       
+        DisConsumo dispositivoObtido = repository.findById(id)
+        .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de consumo não encontrado: " + id));
         
-        if (dispositivo.isEmpty()) return null;
-        
-       DisConsumo dispositivoObtido = dispositivo.get();
         
        dispositivoObtido.setNome(dto.nome());
        dispositivoObtido.setPotencia(dto.potencia());
@@ -105,12 +102,8 @@ public class DisConsumoService
     
     public DispConsumoEstadoResponseDTO alterarEstado(String id, DispConsumoEstadoRequestDTO dto)
     {
-        Optional<DisConsumo> dispositivo = repository.findById(id);
-       
-        
-        if (dispositivo.isEmpty()) return null;
-        
-        DisConsumo dispositivoObtido = dispositivo.get();
+        DisConsumo dispositivoObtido = repository.findById(id)
+        .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de consumo não encontrado: " + id));
         
         dispositivoObtido.setEstado(dto.estado());
         
@@ -126,10 +119,8 @@ public class DisConsumoService
     
     public DisConsumoResponseDTO getById(String id)
     {
-        Optional<DisConsumo> disById = repository.findById(id);
-        if (disById.isEmpty()) return null;
-        
-        DisConsumo dispositivoObtido = disById.get();
+        DisConsumo dispositivoObtido = repository.findById(id)
+        .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de consumo não encontrado: " + id));
         
         return new DisConsumoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(), dispositivoObtido.getNome(),
         dispositivoObtido.getPotencia(), dispositivoObtido.getEstado(), dispositivoObtido.getPrioridade(), dispositivoObtido.getPerfilUtilInicio(),
@@ -208,10 +199,10 @@ public class DisConsumoService
     
     public DispConsumoEstadoResponseDTO desligarDevice(String id)
     {
-        Optional<DisConsumo> device = repository.findById(id);
-        if (device.isEmpty()) return null;
         
-        DisConsumo deviceConsumo = device.get();
+        DisConsumo deviceConsumo = repository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de consumo não encontrado: " + id));
+        
         
         deviceConsumo.setEstado(EstadoConsumo.DESLIGADO);
         

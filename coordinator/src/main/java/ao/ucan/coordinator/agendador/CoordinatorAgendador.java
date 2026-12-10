@@ -1,35 +1,38 @@
 package ao.ucan.coordinator.agendador;
 
+import ao.ucan.coordinator.service.AllocationService;
 import ao.ucan.coordinator.service.CoordenadorService;
 import ao.ucan.coordinator.service.KafkaProdService;
+import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-import java.time.Instant;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
 @RequiredArgsConstructor
-public class CoordinatorAgendador 
+public class CoordinatorAgendador
 {
+    private static final long TIMEOUT_SEGUNDOS = 15;
+
     private final CoordenadorService service;
     private final KafkaProdService kafkaProdService;
-    private static final long TIMEOUT_SEGUNDOS = 15;
-    
+    private final AllocationService allocationService;
+
     @Scheduled(fixedRate = 5000)
     public void detectarNosMortos()
     {
         Instant limite = Instant.now().minusSeconds(TIMEOUT_SEGUNDOS);
-        
-        service.todosNodes().forEach((nodeId, node) -> {
-            if (node.getUltimoSinal() != null
-                    && node.getUltimoSinal().isBefore(limite)
-                    && Boolean.TRUE.equals(node.getVivo()))
-            {
-                service.marcarComoMorto(nodeId);
+        boolean houveMorto = false;
+
+        for (String nodeId : service.todosNodes().keySet()) {
+            if (service.marcarComoMortoSeInactivo(nodeId, limite)) {
                 kafkaProdService.publicarNodeUnavailable(nodeId);
+                houveMorto = true;
             }
-        });
+        }
+        // Os excedentes/baterias do nó morto deixam de contar: reavaliar já
+        if (houveMorto) allocationService.solicitarAlocacao();
     }
 }

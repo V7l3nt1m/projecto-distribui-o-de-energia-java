@@ -2,9 +2,10 @@ package ao.ucan.consumernode.service;
 
 import ao.ucan.consumernode.config.AppPropertiesConfig;
 import ao.ucan.consumernode.dto.EventTransport;
+import ao.ucan.consumernode.util.DeduplicadorEventos;
 import java.math.BigDecimal;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.time.Duration;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -12,41 +13,58 @@ import org.springframework.stereotype.Service;
 
 /**
  * Ouve SÓ o tópico dedicado deste node (energia.node.{nodeId}.commands).
- * Nenhum outro Consumer Node consegue ver ou receber estas mensagens,
- * porque cada node tem o seu próprio tópico e só subscreve o seu.
  */
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class RequisicaoService 
+public class RequisicaoService
 {
     private final DisStorageService disStorageService;
+    private final BalancoService balancoService;
     private final AppPropertiesConfig appProp;
-    private final Set<String> eventIdsProcessados = ConcurrentHashMap.newKeySet();
+
+    private final DeduplicadorEventos eventosVistos = new DeduplicadorEventos(5_000, Duration.ofMinutes(30));
+    /** Uma decisão do coordinator (allocationId + tipo de comando) só é aplicada uma vez. */
+    private final DeduplicadorEventos alocacoesVistas = new DeduplicadorEventos(5_000, Duration.ofHours(2));
 
     @KafkaListener(
         topics = "energia.node.${app.node-id}.commands",
         groupId = "consumer-node-${app.node-id}-commands"
     )
     public void onComando(EventTransport evt) {
+        if (evt == null || evt.tipo() == null) return;
 
-        if (!eventIdsProcessados.add(evt.eventId())) {
-            log.debug("Comando duplicado ignorado: {}", evt.eventId());
+        if (eventosVistos.jaVisto(evt.eventId())) {
+            log.debug("Comando duplicado ignorado (eventId): {}", evt.eventId());
             return;
         }
 
-        log.info("Comando recebido em {}: {}", appProp.getNodeId(), evt.tipo());
+        String allocationId = texto(evt, "allocationId");
+        String chaveAlocacao = allocationId == null ? null : allocationId + ":" + evt.tipo();
+        if (chaveAlocacao != null && alocacoesVistas.jaVisto(chaveAlocacao)) {
+            log.info("Comando duplicado ignorado (allocationId={}, tipo={})", allocationId, evt.tipo());
+            eventosVistos.marcar(evt.eventId());
+            return;
+        }
+
+        log.info("Comando recebido em {}: {} (allocationId={})", appProp.getNodeId(), evt.tipo(), allocationId);
 
         switch (evt.tipo()) {
             case ENERGY_STORAGE_CHARGE -> aplicarCarga(evt);
             case ENERGY_STORAGE_DISCHARGE -> aplicarDescarga(evt);
+            case ENERGY_ALLOCATION_PROPOSED -> log.info("Alocação PROPOSTA em {}: {}", appProp.getNodeId(), dados(evt));
             case ENERGY_ALLOCATION_CONFIRMED -> registarAlocacao(evt);
+            case ENERGY_STATE_REQUEST -> republicarEstado();
             default -> log.debug("Comando ignorado: {}", evt.tipo());
         }
+
+        // Só depois de aplicado com sucesso
+        eventosVistos.marcar(evt.eventId());
+        if (chaveAlocacao != null) alocacoesVistas.marcar(chaveAlocacao);
     }
 
     private void aplicarCarga(EventTransport evt) {
-        BigDecimal kwh = toBigDecimal(evt.dados().get("cargaKwh"));
+        BigDecimal kwh = toBigDecimal(dados(evt).get("cargaKwh"));
         if (kwh.signum() <= 0) return;
 
         BigDecimal carregado = disStorageService.carregar(kwh);
@@ -55,7 +73,7 @@ public class RequisicaoService
     }
 
     private void aplicarDescarga(EventTransport evt) {
-        BigDecimal kwh = toBigDecimal(evt.dados().get("descargaKwh"));
+        BigDecimal kwh = toBigDecimal(dados(evt).get("descargaKwh"));
         if (kwh.signum() <= 0) return;
 
         BigDecimal descarregado = disStorageService.descarregar(kwh);
@@ -64,13 +82,28 @@ public class RequisicaoService
     }
 
     private void registarAlocacao(EventTransport evt) {
-        log.info("Alocação confirmada em {}: recebida={} | cedida={} | naoSatisfeito={}",
+        Map<String, Object> d = dados(evt);
+        log.info("Alocação CONFIRMADA em {}: recebida={} | cedida={} | carga={} | descarga={} | naoSatisfeito={}",
                 appProp.getNodeId(),
-                evt.dados().get("energiaRecebidaKwh"),
-                evt.dados().get("energiaCedidaKwh"),
-                evt.dados().get("naoSatisfeitoKwh"));
-        // Extensão futura: desligar automaticamente dispositivos de baixa
-        // prioridade aqui se naoSatisfeitoKwh > 0.
+                d.get("energiaRecebidaKwh"), d.get("energiaCedidaKwh"),
+                d.get("cargaBateriaKwh"), d.get("descargaBateriaKwh"),
+                d.get("naoSatisfeitoKwh"));
+    }
+
+    /** O coordinator não nos conhece (ou perdeu o estado): republicar tudo. */
+    private void republicarEstado() {
+        log.info("Coordinator pediu o estado — a republicar em {}", appProp.getNodeId());
+        balancoService.publicarEstadoEnergetico();
+        balancoService.publicarStorageUpdate();
+    }
+
+    private Map<String, Object> dados(EventTransport evt) {
+        return evt.dados() == null ? Map.of() : evt.dados();
+    }
+
+    private String texto(EventTransport evt, String chave) {
+        Object o = dados(evt).get(chave);
+        return o == null ? null : o.toString();
     }
 
     private BigDecimal toBigDecimal(Object o) {

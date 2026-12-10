@@ -1,17 +1,14 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package ao.ucan.consumernode.controller;
 
 import ao.ucan.consumernode.dto.DisStorageRequestDTO;
 import ao.ucan.consumernode.dto.DisStorageResponseDTO;
 import ao.ucan.consumernode.dto.DispStorageEstadoRequestDTO;
 import ao.ucan.consumernode.dto.DispStorageEstadoResponseDTO;
+import ao.ucan.consumernode.exception.RecursoNaoEncontradoException;
 import ao.ucan.consumernode.service.DisStorageService;
 import jakarta.validation.Valid;
+import java.net.URI;
 import java.util.List;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,71 +19,69 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-/**
- *
- * @author pradopc
- */
 @RestController
 @RequestMapping("/api/storagedevice")
-public class StorageController 
-{
+public class StorageController {
+
     private final DisStorageService service;
-    
-    public StorageController(DisStorageService service)
-    {
+
+    public StorageController(DisStorageService service) {
         this.service = service;
     }
-    
+
     @GetMapping
-    public List<DisStorageResponseDTO> findAll()
-    {
+    public List<DisStorageResponseDTO> findAll() {
         return service.getAllDevices();
     }
-    
+
     @GetMapping("/{id}")
-    public ResponseEntity<DisStorageResponseDTO> buscarPorId(@PathVariable String id)
-    {
-        DisStorageResponseDTO deviceResponse = service.getById(id);
-        
-        return ResponseEntity.ok(deviceResponse);
+    public ResponseEntity<DisStorageResponseDTO> buscarPorId(@PathVariable String id) {
+        return ResponseEntity.ok(service.getById(id));
     }
-    
+
     @PostMapping("/create")
-    public ResponseEntity<DisStorageResponseDTO> save(@Valid @RequestBody DisStorageRequestDTO dto)
-    {
+    public ResponseEntity<DisStorageResponseDTO> save(
+            @Valid @RequestBody DisStorageRequestDTO dto) {
+
         DisStorageResponseDTO resposta = service.salvar(dto);
-        
-        return ResponseEntity.status(HttpStatus.OK).body(resposta);
+
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/storagedevice/{id}")
+                .buildAndExpand(resposta.id())
+                .toUri();
+
+        return ResponseEntity.created(location).body(resposta);
     }
-    
+
     @DeleteMapping("/{id}")
-    public ResponseEntity<DisStorageResponseDTO> removeDeviceId(@PathVariable String id)
-    {
+    public ResponseEntity<Void> removeDeviceId(@PathVariable String id) {
+
         Boolean resposta = service.removerDisp(id);
-        
-        if (resposta) return ResponseEntity.noContent().build();
-        
-        return ResponseEntity.notFound().build();
+
+        if (resposta) {
+            return ResponseEntity.noContent().build();
+        }
+
+        throw new RecursoNaoEncontradoException(
+                "Dispositivo de armazenamento não encontrado: " + id
+        );
     }
-    
+
     @PutMapping("/{id}")
-    public ResponseEntity<DisStorageResponseDTO> actualizarById(@PathVariable String id, @Valid @RequestBody DisStorageRequestDTO dto)
-    {
-        DisStorageResponseDTO actualizado = service.actualizarById(id, dto);
-        
-        if(actualizado == null) return ResponseEntity.notFound().build();
-        
-        return ResponseEntity.status(HttpStatus.OK).body(actualizado);
+    public ResponseEntity<DisStorageResponseDTO> actualizarById(
+            @PathVariable String id,
+            @Valid @RequestBody DisStorageRequestDTO dto) {
+
+        return ResponseEntity.ok(service.actualizarById(id, dto));
     }
-    
+
     @PatchMapping("/estado/{id}")
-    public ResponseEntity<DispStorageEstadoResponseDTO> alterarEstado(@PathVariable String id, @Valid @RequestBody DispStorageEstadoRequestDTO dto)
-    {
-        DispStorageEstadoResponseDTO resposta = service.alterarEstado(id, dto);
-        
-        if(resposta == null) return ResponseEntity.notFound().build();
-        
-        return ResponseEntity.status(HttpStatus.OK).body(resposta);
+    public ResponseEntity<DispStorageEstadoResponseDTO> alterarEstado(
+            @PathVariable String id,
+            @Valid @RequestBody DispStorageEstadoRequestDTO dto) {
+
+        return ResponseEntity.ok(service.alterarEstado(id, dto));
     }
 }

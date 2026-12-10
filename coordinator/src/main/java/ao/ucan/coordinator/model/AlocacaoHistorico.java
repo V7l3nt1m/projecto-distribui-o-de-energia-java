@@ -1,6 +1,7 @@
 package ao.ucan.coordinator.model;
 
 import ao.ucan.coordinator.dto.ResultadoNodeDTO;
+import ao.ucan.coordinator.dto.TransferenciaDTO;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -27,4 +28,5 @@ public class AlocacaoHistorico {
     private BigDecimal totalCarregadoKwh;
     private BigDecimal excedenteSobranteKwh;
     private List<ResultadoNodeDTO> resultadosPorNode;
+    private List<TransferenciaDTO> transferencias;
 }

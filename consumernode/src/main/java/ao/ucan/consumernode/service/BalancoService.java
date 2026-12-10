@@ -77,14 +77,14 @@ public void aoAlterarDispositivo(DispositivoAlteradoEvent event) {
     BigDecimal potenciaMaxCarga = disStorageService.calcularPotenciaMaxCarga();
     BigDecimal potenciaMaxDescarga = disStorageService.calcularPotenciaMaxDescarga();
 
-    // Carga necessária: excedente limitado pelo espaço e pelo limCarga
+    // Carga necessária: excedente limitado pelo espaço e pela potência de carga no intervalo
     BigDecimal cargaNecessaria = balancoKwh.signum() > 0
-        ? balancoKwh.min(espacoDisponivelBat).min(potenciaMaxCarga)
+        ? balancoKwh.min(espacoDisponivelBat).min(potenciaMaxCarga.multiply(intervalo))
         : BigDecimal.ZERO;
 
-    // Descarga necessária: défice limitado pela energia acima da reserva e pelo limDescarga
+    // Descarga necessária: défice limitado pela energia acima da reserva e pela potência de descarga no intervalo
     BigDecimal descargaNecessaria = balancoKwh.signum() < 0
-        ? balancoKwh.negate().min(energiaDisponivelBat).min(potenciaMaxDescarga)
+        ? balancoKwh.negate().min(energiaDisponivelBat).min(potenciaMaxDescarga.multiply(intervalo))
         : BigDecimal.ZERO;
 
     SituacaoEnergetica situacao = SituacaoEnergetica.EQUILIBRIO;
@@ -175,7 +175,7 @@ public void aoAlterarDispositivo(DispositivoAlteradoEvent event) {
         kafkaConsService.publicarHeartBeat();
     }
     
-    public void publicarEstadoEnergetico() {
+    public synchronized void publicarEstadoEnergetico() {
     SituacaoEnergeticaResponseDTO balanco = balancoAtualNode();
 
     switch (balanco.situacaoEnergetica()) {
@@ -185,7 +185,7 @@ public void aoAlterarDispositivo(DispositivoAlteradoEvent event) {
     }
 }
     
-    public void publicarStorageUpdate()
+    public synchronized void publicarStorageUpdate()
     {
         SituacaoEnergeticaResponseDTO balanco = balancoAtualNode();
         kafkaConsService.publicarStorageActualizacao(balanco);

@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
 import ao.ucan.consumernode.event.DispositivoAlteradoEvent;
+import ao.ucan.consumernode.exception.RecursoNaoEncontradoException;
 import ao.ucan.consumernode.model.EstadoProducao;
 import java.math.BigDecimal;
 import java.time.LocalTime;
@@ -69,11 +70,8 @@ public class DisProducaoService
     
     public DisProducaoResponseDTO actualizarById(String id, DisProducaoRequestDTO dto)
     {
-        Optional<DisProducao> dispositivo = repository.findById(id);
-        
-        if (dispositivo.isEmpty()) return null;
-        
-        DisProducao dispositivoObtido = dispositivo.get();
+         DisProducao dispositivoObtido = repository.findById(id)
+        .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Producao não encontrado: " + id));
         
         dispositivoObtido.setNome(dto.nome());
         dispositivoObtido.setCapacidade(dto.capacidade());
@@ -92,11 +90,8 @@ public class DisProducaoService
     
     public DispProducaoEstadoResponseDTO alterarEstado(String id, DispProducaoEstadoRequestDTO dto)
     {
-        Optional<DisProducao> dispositivo = repository.findById(id);
-        
-        if (dispositivo.isEmpty()) return null;
-        
-        DisProducao dispositivoObtido = dispositivo.get();
+        DisProducao dispositivoObtido = repository.findById(id)
+        .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Producao não encontrado: " + id));
         
         dispositivoObtido.setEstado(dto.estado());
         
@@ -110,10 +105,8 @@ public class DisProducaoService
     
     public DisProducaoResponseDTO getById(String id)
     {
-        Optional<DisProducao> disById = repository.findById(id);
-        if (disById.isEmpty()) return null;
-        
-        DisProducao dispositivoObtido = disById.get();
+        DisProducao dispositivoObtido = repository.findById(id)
+        .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Producao não encontrado: " + id));
         
         return new DisProducaoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
                 dispositivoObtido.getNome(), dispositivoObtido.getCapacidade(),

@@ -8,5 +8,8 @@ public record ResultadoNodeDTO(
     BigDecimal pedidoKwh,
     BigDecimal satisfeitoKwh,
     BigDecimal naoSatisfeitoKwh,
+    BigDecimal deOutrosNodesKwh,
+    BigDecimal daBateriaKwh,
+    BigDecimal daCentralKwh,
     Boolean pedidoCentralPendente
 ) {}

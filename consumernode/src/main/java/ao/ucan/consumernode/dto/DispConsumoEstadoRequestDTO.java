@@ -5,11 +5,13 @@
 package ao.ucan.consumernode.dto;
 
 import ao.ucan.consumernode.model.EstadoConsumo;
+import jakarta.validation.constraints.NotNull;
 
 /**
  *
  * @author pradopc
  */
 public record DispConsumoEstadoRequestDTO(
+    @NotNull(message = "estado é obrigatório")
     EstadoConsumo estado
 ) {}

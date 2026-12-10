@@ -1,58 +1,55 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package ao.ucan.reservecentral.model;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-/**
- *
- * @author pradopc
- */
-@Document(collection = "tb_produ_rese_central") 
+@Document(collection = "tb_produ_rese_central")
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class ProdReservCentral 
-{
+public class ProdReservCentral {
     @Id
     private String id;
-    @NotNull
-    @DecimalMin("0.01")
-    @NotNull
+
+    /** Optimistic locking: dois débitos concorrentes nunca se sobrepõem. */
+    @Version
+    private Long version;
+
+    @NotNull @DecimalMin("0.01")
     private BigDecimal capProd;
-    @DecimalMin("0.01")
-    @NotNull
+    @NotNull @DecimalMin("0.01")
     private BigDecimal capStorage;
-    @DecimalMin("0.01")
-    @NotNull
-    private BigDecimal prodAtual;
-    @NotNull
-    @DecimalMin("0.01")
-    private BigDecimal energiaArmaz;
-    @NotNull
-    @DecimalMin("0.01")
-    @NotNull
-    private BigDecimal reservaMin;
-    @NotNull
-    @DecimalMin("0.01")
-    private BigDecimal limitFornecimento;
-    
+    @NotNull @DecimalMin("0.01")
+    private BigDecimal prodAtual;          // kW
+    @NotNull @DecimalMin("0.01")
+    private BigDecimal energiaArmaz;       // kWh
+    @NotNull @DecimalMin("0.01")
+    private BigDecimal reservaMin;         // kWh
+    @NotNull @DecimalMin("0.01")
+    private BigDecimal limitFornecimento;  // kW
+
+    // ── Janela de fornecimento ──
+    private Instant janelaInicio;
+    private BigDecimal fornecidoJanelaKwh = BigDecimal.ZERO;
+    private BigDecimal producaoUsadaJanelaKwh = BigDecimal.ZERO;
+
+    // ── Idempotência: últimas operações por correlationId ──
+    private List<OperacaoCentral> operacoes = new ArrayList<>();
+
     @CreatedDate
     private Instant createdAt;
-
     @LastModifiedDate
     private Instant updatedAt;
-    
 }
