@@ -1,0 +1,140 @@
+<div class="cabecalho">
+  <h1>Dashboard da rede</h1>
+  <div class="acoes">
+    <button type="button" (click)="recalcular()">Recalcular alocação</button>
+  </div>
+</div>
+
+<app-alerta [erro]="erro()" [info]="info()" />
+
+<!-- ───────── Resumo ───────── -->
+@if (resumo(); as r) {
+  <div class="kpis">
+    <div class="kpi" [class.ok]="r.total > 0 && r.vivos === r.total" [class.mau]="r.vivos < r.total">
+      <span class="rotulo">Nós vivos</span>
+      <span class="valor">{{ r.vivos }} / {{ r.total }}</span>
+    </div>
+    <div class="kpi"><span class="rotulo">Produção</span>
+      <span class="valor">{{ r.producao | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi"><span class="rotulo">Consumo</span>
+      <span class="valor">{{ r.consumo | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi ok"><span class="rotulo">Excedente</span>
+      <span class="valor">{{ r.excedente | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi" [class.mau]="r.deficit > 0"><span class="rotulo">Défice</span>
+      <span class="valor">{{ r.deficit | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi"><span class="rotulo">Energia nas baterias</span>
+      <span class="valor">{{ r.bateria | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi" [class.mau]="store.centralEnergia() === null">
+      <span class="rotulo">Central (disponível)</span>
+      @if (store.centralEnergia() !== null) {
+        <span class="valor">{{ store.centralEnergia() | number:'1.0-3' }} <span class="unidade">kWh</span></span>
+      } @else {
+        <span class="valor">—</span><small>sem resposta / não configurada</small>
+      }
+    </div>
+  </div>
+}
+
+<!-- ───────── Nós ───────── -->
+<section class="painel">
+  <div class="painel-topo"><h2>Nós da rede</h2><small>(só os vivos entram nos totais)</small></div>
+  <div class="scroll">
+    <table class="tabela">
+      <thead>
+        <tr>
+          <th rowspan="2">Nó</th>
+          <th rowspan="2">Estado</th>
+          <th rowspan="2" class="num">Último sinal</th>
+          <th colspan="3" class="grupo">Balanço (kWh)</th>
+          <th colspan="4" class="grupo">Baterias</th>
+        </tr>
+        <tr>
+          <th class="num">Produção</th><th class="num">Consumo</th><th class="num">Saldo</th>
+          <th class="num">Energia (kWh)</th><th class="num">Espaço (kWh)</th>
+          <th class="num">Carga máx. (kW)</th><th class="num">Descarga máx. (kW)</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (n of store.nos(); track n.nodeId) {
+          <tr>
+            <td>
+              <a [routerLink]="['/nos', n.nodeId]">{{ n.nodeId }}</a>
+              <span class="sub">porta {{ n.porta ?? '—' }}</span>
+            </td>
+            <td>
+              <span class="chip" [class.ok]="n.vivo" [class.mau]="!n.vivo">{{ n.vivo ? 'VIVO' : 'MORTO' }}</span>
+              @if (!n.estadoCompleto) { <span class="chip aviso">sem estado</span> }
+            </td>
+            <td class="num">{{ idade(n.ultimoSinal) }}</td>
+            <td class="num sep">{{ n.producaoKwh | number:'1.0-3' }}</td>
+            <td class="num">{{ n.consumoKwh | number:'1.0-3' }}</td>
+            <td class="num" [class.pos]="saldo(n) > 0" [class.neg]="saldo(n) < 0">
+              {{ saldo(n) > 0 ? '+' : '' }}{{ saldo(n) | number:'1.0-3' }}
+            </td>
+            <td class="num sep">{{ n.energiaDisponivelBatKwh | number:'1.0-3' }}</td>
+            <td class="num">{{ n.espacoDisponivelBatKwh | number:'1.0-3' }}</td>
+            <td class="num">{{ n.potenciaMaxCarga | number:'1.0-3' }}</td>
+            <td class="num">{{ n.potenciaMaxDescarga | number:'1.0-3' }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="10" class="vazio">
+            Nenhum nó ainda. Arranque um consumernode (NODE_ID=… SERVER_PORT=… java -jar …).
+          </td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ───────── Alocação ───────── -->
+<section class="painel">
+  <div class="painel-topo"><h2>Alocação actual</h2><small>(calculada pelo coordinator)</small></div>
+  <div class="painel-corpo">
+    <app-alocacao [dados]="store.alocacao()" />
+  </div>
+</section>
+
+<!-- ───────── Histórico ───────── -->
+<section class="painel">
+  <div class="painel-topo">
+    <h2>Histórico de alocações</h2>
+    <div class="acoes">
+      <button type="button" (click)="carregarHistorico()">{{ historico() ? 'Recarregar' : 'Carregar' }}</button>
+    </div>
+  </div>
+  @if (historico(); as h) {
+    <div class="scroll">
+      <table class="tabela">
+        <thead>
+          <tr>
+            <th rowspan="2">Hora</th>
+            <th colspan="2" class="grupo">Resultado (kWh)</th>
+            <th colspan="3" class="grupo">Origem / destino (kWh)</th>
+            <th rowspan="2" class="num">Transferências</th>
+          </tr>
+          <tr>
+            <th class="num">Satisfeito</th><th class="num">Não satisfeito</th>
+            <th class="num">Da central</th><th class="num">Carregado</th><th class="num">Sobrante</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (x of h; track x.id) {
+            <tr>
+              <td>{{ x.timestamp | date:'HH:mm:ss' }}</td>
+              <td class="num sep">{{ x.totalSatisfeitoKwh | number:'1.0-3' }}</td>
+              <td class="num" [class.mau-txt]="x.totalNaoSatisfeitoKwh > 0">{{ x.totalNaoSatisfeitoKwh | number:'1.0-3' }}</td>
+              <td class="num sep">{{ x.totalPedidoCentralKwh | number:'1.0-3' }}</td>
+              <td class="num">{{ x.totalCarregadoKwh | number:'1.0-3' }}</td>
+              <td class="num">{{ x.excedenteSobranteKwh | number:'1.0-3' }}</td>
+              <td class="num sep">{{ x.transferencias.length }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="vazio">Sem registos.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="vazio">Clique em «Carregar» para ver as últimas alocações (máx. 50).</div>
+  }
+</section>

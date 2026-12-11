@@ -1,0 +1,100 @@
+/* ───────── Base ───────── */
+* { box-sizing: border-box; }
+body { font-family: system-ui, sans-serif; margin: 0; font-size: 14px; color: #222; background: #f6f7f9; }
+h1 { margin: 0; font-size: 20px; }
+h2 { margin: 0; font-size: 15px; }
+h3 { margin: 14px 0 6px; font-size: 13px; color: #374151; }
+small, .mudo { color: #6b7280; }
+code { font-size: 12px; }
+button { padding: 5px 10px; cursor: pointer; }
+
+/* ───────── Layout: menu lateral + conteúdo ───────── */
+.layout { display: flex; min-height: 100vh; }
+.lateral {
+  width: 220px; flex-shrink: 0; background: #1f2937; color: #cbd5e1;
+  display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+}
+.lateral .marca { padding: 16px; font-size: 16px; font-weight: 600; color: #fff; border-bottom: 1px solid #374151; }
+.lateral .menu { flex: 1; padding: 8px 0; }
+.lateral .menu-grupo { padding: 14px 16px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #9ca3af; }
+.lateral .menu a {
+  display: flex; align-items: center; gap: 8px; padding: 7px 16px;
+  color: #cbd5e1; text-decoration: none; border-left: 3px solid transparent;
+}
+.lateral .menu a:hover { background: #2b3647; }
+.lateral .menu a.activo { background: #374151; color: #fff; border-left-color: #60a5fa; }
+.lateral .menu-vazio { display: block; padding: 6px 16px; font-size: 12px; color: #9ca3af; }
+.lateral .ponto { width: 8px; height: 8px; border-radius: 50%; background: #6b7280; flex-shrink: 0; }
+.lateral .ponto.ok { background: #34d399; }
+.lateral .ponto.mau { background: #f87171; }
+.lateral-rodape { padding: 12px 16px; border-top: 1px solid #374151; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+.lateral-rodape small { color: #9ca3af; }
+
+.conteudo { flex: 1; min-width: 0; padding: 20px 24px; max-width: 1400px; }
+
+/* ───────── Estrutura de página ───────── */
+.cabecalho { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.cabecalho .acoes { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+.painel { background: #fff; border: 1px solid #d5d9e0; border-radius: 6px; margin-bottom: 16px; }
+.painel-topo { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #e5e7eb; }
+.painel-topo .acoes { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.painel-corpo { padding: 12px 14px; }
+.painel-corpo > h3:first-child { margin-top: 0; }
+.vazio { padding: 14px; color: #6b7280; }
+
+/* ───────── Indicadores (KPIs) ───────── */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.painel .kpis { margin: 0; }
+.kpi { background: #fff; border: 1px solid #d5d9e0; border-radius: 6px; padding: 8px 12px; }
+.painel .kpi { background: #f9fafb; }
+.kpi .rotulo { display: block; font-size: 12px; color: #6b7280; }
+.kpi .valor { display: block; font-size: 20px; font-weight: 600; margin-top: 2px; }
+.kpi .unidade { font-size: 12px; font-weight: 400; color: #6b7280; }
+.kpi.ok .valor { color: #047857; }
+.kpi.mau .valor { color: #b91c1c; }
+
+/* ───────── Tabelas ───────── */
+.scroll { overflow-x: auto; }
+table.tabela { border-collapse: collapse; width: 100%; }
+.tabela th, .tabela td { padding: 6px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; white-space: nowrap; }
+.tabela thead th { background: #f3f4f6; font-weight: 600; font-size: 13px; }
+.tabela thead th.grupo { text-align: center; border-bottom: 1px solid #d5d9e0; border-left: 1px solid #d5d9e0; color: #374151; }
+.tabela thead tr:nth-child(2) th:first-child { border-left: 1px solid #d5d9e0; }
+.tabela .num { text-align: right; font-variant-numeric: tabular-nums; }
+.tabela .sep { border-left: 1px solid #e5e7eb; }          /* separa visualmente os grupos de colunas */
+.tabela tbody tr:hover { background: #f9fafb; }
+.tabela td.acoes { text-align: right; }
+.tabela td.acoes button { margin-left: 4px; }
+.tabela td.mau, .tabela .mau-txt { color: #b91c1c; font-weight: 600; }
+.tabela .pos { color: #047857; }
+.tabela .neg { color: #b91c1c; }
+.tabela .sub { display: block; font-size: 11px; color: #6b7280; }
+.tabela td.vazio { text-align: center; padding: 14px; }
+
+/* duas tabelas lado a lado */
+.duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 1100px) { .duas-colunas { grid-template-columns: 1fr; } }
+
+/* ───────── Abas ───────── */
+.abas { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid #d5d9e0; background: #f9fafb; border-radius: 6px 6px 0 0; }
+.abas button { border: 0; background: none; padding: 9px 14px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.abas button.activa { border-bottom-color: #2563eb; font-weight: 600; color: #1d4ed8; }
+.abas .contador { margin-left: 4px; font-size: 11px; background: #e5e7eb; border-radius: 10px; padding: 0 6px; }
+
+/* ───────── Formulários ───────── */
+.form-grupos { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
+.form-grupos fieldset { border: 1px solid #e5e7eb; border-radius: 6px; margin: 0; padding: 8px 10px 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+.form-grupos legend { font-size: 12px; color: #6b7280; padding: 0 4px; }
+.form-grupos label { display: flex; flex-direction: column; font-size: 12px; gap: 2px; }
+.form-grupos input, .form-grupos select { padding: 4px 6px; width: 140px; }
+.form-botoes { display: flex; gap: 8px; }
+
+/* ───────── Etiquetas e avisos ───────── */
+.chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; }
+.chip.ok { background: #d1fae5; color: #065f46; }
+.chip.mau { background: #fee2e2; color: #991b1b; }
+.chip.aviso { background: #fef3c7; color: #92400e; }
+.alerta { background: #fee2e2; border: 1px solid #fca5a5; padding: 8px 12px; border-radius: 6px; margin: 0 0 12px; }
+.alerta ul { margin: 4px 0 0 18px; padding: 0; }
+.info { background: #dbeafe; border: 1px solid #93c5fd; padding: 8px 12px; border-radius: 6px; margin: 0 0 12px; }

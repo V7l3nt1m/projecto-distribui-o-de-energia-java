@@ -14,6 +14,7 @@ import ao.ucan.consumernode.config.KafkaFuncoes;
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 
 /**
  *
@@ -28,17 +29,21 @@ public class KafkaConsService
     private static final String TOPICO = "energia.events";
     private final KafkaFuncoes kafkaFuncoes;
     
+    @Value("${server.port}")
+    private Integer porta;
+    
     public void publicarNodeOnline() //quando arranca
     {
         Map<String, Object> dados = new HashMap<>();
         dados.put("nome", configApp.getNodeId());
+        dados.put("porta", porta);
         
         kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_NODE_ONLINE, null, dados);
     }
     
     public void publicarHeartBeat()
     {
-        kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_NODE_HEARTBEAT, null, Map.of());
+        kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_NODE_HEARTBEAT, null, Map.of("porta", porta));
     }
     
     public void publicarExcedente(SituacaoEnergeticaResponseDTO balanco)

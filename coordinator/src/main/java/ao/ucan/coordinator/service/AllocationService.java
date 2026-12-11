@@ -37,8 +37,8 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class AllocationService {
 
-    private static final long DEBOUNCE_MS = 400;          // espera por mais eventos antes de calcular
-    private static final long MAX_ESPERA_MS = 2_000;      // teto: nunca adia mais do que isto
+    private static final long DEBOUNCE_MS = 400;
+    private static final long MAX_ESPERA_MS = 2_000;
     private static final long TIMEOUT_PEDIDO_CENTRAL_S = 15;
     private static final int PRIORIDADE_SEM_DISPOSITIVO = 5;
     private static final String CENTRAL = "CENTRAL";
@@ -61,13 +61,16 @@ public class AllocationService {
     private ScheduledFuture<?> agendado;
     private long primeiroPedidoMs;
 
-    // ── Estado da alocação (tudo protegido por 'estado') ──
+    // ── Estado da alocação ──
     private final Object estado = new Object();
     private final Map<String, Episodio> episodios = new HashMap<>();
     private final Map<String, PedidoCentral> pedidosPendentes = new HashMap<>();
     private final Map<String, String> ultimaConfirmacao = new HashMap<>();
     private String ultimaAssinaturaHistorico;
     private volatile ResultadoGlobalDTO ultimoResultado;
+
+    // ── Oferta global da Central ──
+    private BigDecimal ofertaCentralGlobal = BigDecimal.ZERO;
 
     // ─────────────────────────────────────────────────────────────
     // Tipos internos
@@ -91,8 +94,7 @@ public class AllocationService {
         final String sig;
         BigDecimal descargaComandada = BigDecimal.ZERO;
         BigDecimal cargaComandada = BigDecimal.ZERO;
-        BigDecimal pedidoCentralAcumulado = BigDecimal.ZERO;  // inclui o pendente
-        BigDecimal concedidoCentral = BigDecimal.ZERO;
+        BigDecimal pedidoCentralAcumulado = BigDecimal.ZERO;
         String pendenteCorrelationId;
         BigDecimal pendenteKwh = BigDecimal.ZERO;
         Episodio(String sig) { this.sig = sig; }
@@ -108,7 +110,7 @@ public class AllocationService {
     }
 
     // ─────────────────────────────────────────────────────────────
-    // Debounce: executa DEPOIS, nunca descarta
+    // Debounce
     // ─────────────────────────────────────────────────────────────
     public void solicitarAlocacao() {
         synchronized (debounceLock) {
@@ -116,7 +118,7 @@ public class AllocationService {
             if (agendado == null) {
                 primeiroPedidoMs = agora;
             } else {
-                if (agora - primeiroPedidoMs >= MAX_ESPERA_MS) return; // já vai disparar, não adiar mais
+                if (agora - primeiroPedidoMs >= MAX_ESPERA_MS) return;
                 agendado.cancel(false);
             }
             long atraso = Math.min(DEBOUNCE_MS, Math.max(0, primeiroPedidoMs + MAX_ESPERA_MS - agora));
@@ -126,7 +128,7 @@ public class AllocationService {
 
     private void executar() {
         synchronized (debounceLock) {
-            agendado = null;   // pedidos que cheguem durante o cálculo agendam uma nova execução
+            agendado = null;
         }
         try {
             calcularEAplicar();
@@ -141,7 +143,6 @@ public class AllocationService {
     @Scheduled(fixedRate = 10000)
     public void reavaliacaoPeriodica() { solicitarAlocacao(); }
 
-    /** Só leitura: devolve o último resultado calculado. */
     public ResultadoGlobalDTO ultimoResultado() {
         ResultadoGlobalDTO r = ultimoResultado;
         if (r != null) return r;
@@ -164,34 +165,45 @@ public class AllocationService {
             return;
         }
         BigDecimal oferecido = new BigDecimal(off.toString());
+        if (oferecido.signum() <= 0) {
+            log.debug("Oferta de 0 kWh ignorada: corr={}", corr);
+            return;
+        }
 
         synchronized (estado) {
+            // ✅ CORREÇÃO: a oferta global é actualizada ANTES de verificar o pedido.
+            // Assim, mesmo que o pedido tenha expirado ou o episódio mudado,
+            // a energia oferecida pela Central não é perdida.
+            ofertaCentralGlobal = ofertaCentralGlobal.add(oferecido);
+
             PedidoCentral p = pedidosPendentes.remove(corr);
             if (p == null) {
-                log.warn("Oferta com correlationId desconhecido/expirado: {}", corr);
-                return;
-            }
-            Episodio ep = episodios.get(p.nodeId());
-            if (ep == null || !p.episodioSig().equals(ep.sig)) {
-                log.warn("Oferta {} pertence a um episódio antigo de {} — ignorada", corr, p.nodeId());
-                return;
-            }
-            if (corr.equals(ep.pendenteCorrelationId)) {
-                ep.pendenteCorrelationId = null;
-                ep.pendenteKwh = BigDecimal.ZERO;
-            }
-            ep.concedidoCentral = ep.concedidoCentral.add(oferecido);
-            if (oferecido.compareTo(p.kwh()) < 0) {
-                log.warn("Central ofereceu {} kWh < pedido {} kWh para {} — alocação reduzida",
-                        oferecido, p.kwh(), p.nodeId());
+                log.warn("Oferta {} sem pedido pendente (expirado/mudou episódio) — "
+                       + "oferta global actualizada para {} kWh", corr, ofertaCentralGlobal);
             } else {
-                log.info("Central confirmou {} kWh para {}", oferecido, p.nodeId());
+                Episodio ep = episodios.get(p.nodeId());
+                if (ep == null || !p.episodioSig().equals(ep.sig)) {
+                    log.warn("Oferta {} pertence a um episódio antigo de {} — "
+                           + "oferta global actualizada para {} kWh",
+                            corr, p.nodeId(), ofertaCentralGlobal);
+                } else {
+                    if (corr.equals(ep.pendenteCorrelationId)) {
+                        ep.pendenteCorrelationId = null;
+                        ep.pendenteKwh = BigDecimal.ZERO;
+                    }
+                    if (oferecido.compareTo(p.kwh()) < 0) {
+                        log.warn("Central ofereceu {} kWh < pedido {} kWh para {} — alocação reduzida",
+                                oferecido, p.kwh(), p.nodeId());
+                    } else {
+                        log.info("Central confirmou {} kWh para {} (oferta global={})",
+                                oferecido, p.nodeId(), ofertaCentralGlobal);
+                    }
+                }
             }
         }
         solicitarAlocacao();
     }
 
-    /** Pedido sem resposta: liberta o acumulado para permitir novo pedido. */
     @Scheduled(fixedRate = 5000)
     public void expirarPedidos() {
         boolean expirou = false;
@@ -209,7 +221,8 @@ public class AllocationService {
                     ep.pendenteCorrelationId = null;
                     ep.pendenteKwh = BigDecimal.ZERO;
                 }
-                log.warn("Pedido à central expirado: {} ({} kWh de {})", p.correlationId(), p.kwh(), p.nodeId());
+                log.warn("Pedido à central expirado: {} ({} kWh de {})",
+                        p.correlationId(), p.kwh(), p.nodeId());
             }
         }
         if (expirou) solicitarAlocacao();
@@ -222,21 +235,21 @@ public class AllocationService {
         AlocacaoHistorico historico = null;
 
         synchronized (estado) {
-            // 0) Snapshot dos nós vivos com estado completo, ordem determinística por nodeId
+            // 0) Snapshot dos nós vivos com estado completo
             List<NodeSnap> nos = coordenadorService.todosNodes().values().stream()
                 .filter(n -> Boolean.TRUE.equals(n.getVivo()) && Boolean.TRUE.equals(n.getEstadoCompleto()))
                 .map(this::snap)
                 .sorted(Comparator.comparing(NodeSnap::nodeId))
                 .toList();
             Set<String> vivos = nos.stream().map(NodeSnap::nodeId).collect(Collectors.toSet());
-            ultimaConfirmacao.keySet().retainAll(vivos);   // nó que volta recebe confirmação de novo
+            ultimaConfirmacao.keySet().retainAll(vivos);
 
             // 1) Episódios
             Map<String, Episodio> eps = new HashMap<>();
             for (NodeSnap n : nos) eps.put(n.nodeId(), episodioDe(n));
 
             // 2) Fontes
-            Map<String, BigDecimal> pool = new TreeMap<>();            // excedente livre por nó (ordem por nodeId)
+            Map<String, BigDecimal> pool = new TreeMap<>();
             Map<String, BigDecimal> bateriaJaDescarregada = new HashMap<>();
             Map<String, BigDecimal> bateriaNova = new HashMap<>();
             for (NodeSnap n : nos) {
@@ -270,7 +283,7 @@ public class AllocationService {
                 String n = e.nodeId();
                 BigDecimal falta = e.pedido();
 
-                // a) bateria já descarregada neste episódio
+                // a) bateria já descarregada
                 BigDecimal x = falta.min(bateriaJaDescarregada.getOrDefault(n, BigDecimal.ZERO));
                 if (x.signum() > 0) {
                     bateriaJaDescarregada.merge(n, x.negate(), BigDecimal::add);
@@ -288,7 +301,7 @@ public class AllocationService {
                     r.deNodes = r.deNodes.add(x);
                     somar(transf, o.getKey(), n, "NODE_PARA_NODE", x);
                 }
-                // c) bateria nova (limitada pela energia e pela potência no intervalo)
+                // c) bateria nova
                 x = falta.min(bateriaNova.getOrDefault(n, BigDecimal.ZERO));
                 if (x.signum() > 0) {
                     bateriaNova.merge(n, x.negate(), BigDecimal::add);
@@ -296,7 +309,7 @@ public class AllocationService {
                     falta = falta.subtract(x);
                     r.daBateria = r.daBateria.add(x);
                 }
-                // d) o resto depende da central
+                // d) resto da central
                 r.restoCentral = falta;
                 if (falta.signum() > 0) {
                     centralNeed.merge(n, falta, BigDecimal::add);
@@ -305,7 +318,7 @@ public class AllocationService {
                 res.add(r);
             }
 
-            // 4) Comandos de descarga (só o que é novo neste episódio)
+            // 4) Comandos de descarga
             for (NodeSnap n : nos) {
                 BigDecimal nova = descargaNova.get(n.nodeId());
                 if (nova != null && nova.signum() > 0) {
@@ -315,7 +328,7 @@ public class AllocationService {
                 }
             }
 
-            // 5) Um único pedido à central por défice (só o delta), por ordem de prioridade
+            // 5) Pedidos à central (delta)
             List<PedidoNovo> novos = new ArrayList<>();
             for (Map.Entry<String, BigDecimal> en : centralNeed.entrySet()) {
                 Episodio ep = eps.get(en.getKey());
@@ -335,18 +348,19 @@ public class AllocationService {
                 kafkaProdService.publicarPedidoCentral(corr, p.kwh(), p.nodeId(), p.prio());
             }
 
-            // 6) Distribuir o que a central já concedeu, por prioridade
-            Map<String, BigDecimal> grantRestante = new HashMap<>();
+            // 6) Distribuir a oferta global da central por prioridade
+            BigDecimal ofertaRestante = ofertaCentralGlobal;
             for (EntradaRes r : res) {
                 if (r.restoCentral.signum() <= 0) continue;
-                String n = r.e.nodeId();
-                BigDecimal g = grantRestante.computeIfAbsent(n, k -> eps.get(k).concedidoCentral);
-                BigDecimal c = r.restoCentral.min(g);
-                r.daCentral = c;
-                grantRestante.put(n, g.subtract(c));
-            }
+                if (ofertaRestante.signum() <= 0) break;
 
-            // 7) Resultados por entrada + transferências da bateria e da central
+                BigDecimal c = r.restoCentral.min(ofertaRestante);
+                r.daCentral = c;
+                ofertaRestante = ofertaRestante.subtract(c);
+            }
+            ofertaCentralGlobal = ofertaRestante.max(BigDecimal.ZERO);
+
+            // 7) Resultados por entrada + transferências
             List<ResultadoNodeDTO> resultados = new ArrayList<>();
             Map<String, BigDecimal> recebida = new HashMap<>();
             Map<String, BigDecimal> descarga = new HashMap<>();
@@ -375,7 +389,7 @@ public class AllocationService {
                 pendente.merge(n, pend, (a, b) -> a || b);
             }
 
-            // 8) Carga das baterias com o que sobrou (excedente do próprio nó)
+            // 8) Carga das baterias com o que sobrou
             BigDecimal totalCarregado = BigDecimal.ZERO;
             Map<String, BigDecimal> cargaNo = new HashMap<>();
             for (NodeSnap n : nos) {
@@ -397,7 +411,7 @@ public class AllocationService {
                 }
             }
 
-            // 9) Confirmações aos nós (só quando algo mudou para esse nó)
+            // 9) Confirmações aos nós
             for (NodeSnap n : nos) {
                 String id = n.nodeId();
                 BigDecimal cedida = BigDecimal.ZERO;
@@ -428,7 +442,7 @@ public class AllocationService {
                         UUID.randomUUID().toString(), dados);
             }
 
-            // 10) Resultado final (guardado para o GET /alocacao)
+            // 10) Resultado final
             List<TransferenciaDTO> transferencias = transf.entrySet().stream()
                 .filter(t -> t.getValue().signum() > 0)
                 .map(t -> new TransferenciaDTO(t.getKey().origem(), t.getKey().destino(), t.getKey().tipo(),
@@ -440,7 +454,7 @@ public class AllocationService {
             ultimoResultado = new ResultadoGlobalDTO(resultados, transferencias, totalSat, totalNao,
                     totalPedidoCentral, totalCarregado, sobrante, Instant.now());
 
-            // 11) Histórico: só quando o resultado muda
+            // 11) Histórico
             boolean actividade = totalSat.signum() > 0 || totalNao.signum() > 0
                     || totalPedidoCentral.signum() > 0 || totalCarregado.signum() > 0;
             if (actividade) {
@@ -464,7 +478,7 @@ public class AllocationService {
             }
         }
 
-        if (historico != null) {          // fora do lock: não bloqueia a alocação com I/O
+        if (historico != null) {
             try {
                 historicoRepository.save(historico);
                 log.info("Histórico registado: satisfeito={} | naoSatisfeito={} | central={} | carregado={}",
@@ -483,7 +497,7 @@ public class AllocationService {
         Episodio ep = episodios.get(n.nodeId());
         if (ep == null || !ep.sig.equals(n.assinatura())) {
             if (ep != null && ep.pendenteCorrelationId != null) {
-                pedidosPendentes.remove(ep.pendenteCorrelationId);   // oferta tardia será ignorada
+                pedidosPendentes.remove(ep.pendenteCorrelationId);
             }
             ep = new Episodio(n.assinatura());
             episodios.put(n.nodeId(), ep);
@@ -501,7 +515,7 @@ public class AllocationService {
         }
         BigDecimal deficit = nz(n.getQtdDeficitKwh());
         BigDecimal soma = prio.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (deficit.compareTo(soma) > 0) {   // défice sem dispositivo associado: menor prioridade
+        if (deficit.compareTo(soma) > 0) {
             prio.merge(PRIORIDADE_SEM_DISPOSITIVO, deficit.subtract(soma), BigDecimal::add);
         }
 
@@ -511,8 +525,8 @@ public class AllocationService {
         String sig = String.join("|", norm(n.getProducaoKwh()), norm(n.getConsumoKwh()),
             norm(n.getQtdExcedentekwh()), norm(deficit), prioSig,
             norm(n.getPotenciaMaxCarga()), norm(n.getPotenciaMaxDescarga()),
-            norm(n.getEspacoDisponivelBatKwh()),      // ← NOVO
-            norm(n.getEnergiaDisponivelBatKwh()));    // ← NOVO
+            norm(n.getEspacoDisponivelBatKwh()),
+            norm(n.getEnergiaDisponivelBatKwh()));
 
         return new NodeSnap(n.getNodeId(), nz(n.getQtdExcedentekwh()), deficit, prio,
                 nz(n.getEnergiaDisponivelBatKwh()), nz(n.getEspacoDisponivelBatKwh()),

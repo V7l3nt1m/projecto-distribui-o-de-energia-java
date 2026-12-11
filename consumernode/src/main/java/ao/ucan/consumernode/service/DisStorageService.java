@@ -43,6 +43,7 @@ public class DisStorageService
     
        DisStorage modelStorage = new DisStorage();
        modelStorage.setNodeId(appProp.getNodeId());
+       modelStorage.setNome(dto.nome());
        modelStorage.setCapMax(dto.capMax());
        modelStorage.setEnergArmazenada(dto.energArmazenada());
        modelStorage.setReservMin(dto.reservMin());
@@ -123,7 +124,7 @@ public class DisStorageService
     }
     
     private DisStorageResponseDTO toResponse(DisStorage d) {
-        return new DisStorageResponseDTO(d.getId(), d.getNodeId(), d.getCapMax(),
+        return new DisStorageResponseDTO(d.getId(), d.getNodeId(),d.getNome(), d.getCapMax(),
                 d.getEnergArmazenada(), d.getReservMin(), d.getLimCarga(), d.getLimDescarga(), d.getEstado());
     }
     

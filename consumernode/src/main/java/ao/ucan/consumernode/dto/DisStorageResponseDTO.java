@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 public record DisStorageResponseDTO(
     String id,
     String nodeId,
+    String nome,
     BigDecimal capMax,
     BigDecimal energArmazenada,
     BigDecimal reservMin,

@@ -4,6 +4,8 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 
 public record DisStorageRequestDTO(
+    String nome,
+     
     @NotNull @DecimalMin(value = "0.01", message = "capMax deve ser maior que zero")
     BigDecimal capMax,
 

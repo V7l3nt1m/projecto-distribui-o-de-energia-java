@@ -1,0 +1,35 @@
+<div class="layout">
+  <aside class="lateral">
+    <div class="marca">⚡ Energia</div>
+
+    <nav class="menu">
+      <div class="menu-grupo">Geral</div>
+      <a routerLink="/rede" routerLinkActive="activo">Dashboard</a>
+      <a routerLink="/central" routerLinkActive="activo">Central</a>
+
+      <div class="menu-grupo">Nós ({{ store.nos().length }})</div>
+      @for (n of store.nos(); track n.nodeId) {
+        <a [routerLink]="['/nos', n.nodeId]" routerLinkActive="activo">
+          <span class="ponto" [class.ok]="n.vivo" [class.mau]="!n.vivo"></span>
+          {{ n.nodeId }}
+        </a>
+      } @empty {
+        <span class="menu-vazio">Nenhum nó descoberto</span>
+      }
+    </nav>
+
+    <div class="lateral-rodape">
+      <label>
+        <input type="checkbox" [checked]="store.auto()" (change)="alternarAuto($event)">
+        Auto-refresh ({{ pollMs / 1000 }} s)
+      </label>
+      <button type="button" (click)="store.actualizar()">Actualizar agora</button>
+      @if (store.actualizadoEm(); as t) { <small>Última leitura: {{ t | date:'HH:mm:ss' }}</small> }
+    </div>
+  </aside>
+
+  <main class="conteudo">
+    <app-alerta [erro]="store.erro()" />
+    <router-outlet />
+  </main>
+</div>

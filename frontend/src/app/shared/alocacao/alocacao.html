@@ -1,0 +1,75 @@
+@if (dados(); as d) {
+  <div class="kpis">
+    <div class="kpi ok"><span class="rotulo">Satisfeito</span>
+      <span class="valor">{{ d.totalSatisfeito | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi" [class.mau]="d.totalNaoSatisfeito > 0"><span class="rotulo">Não satisfeito</span>
+      <span class="valor">{{ d.totalNaoSatisfeito | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi"><span class="rotulo">Pedido à central</span>
+      <span class="valor">{{ d.totalPedidoCentral | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi"><span class="rotulo">Carregado nas baterias</span>
+      <span class="valor">{{ d.totalCarregado | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi"><span class="rotulo">Excedente sobrante</span>
+      <span class="valor">{{ d.excedenteSobrante | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+  </div>
+  <small>Totais da rede, calculados às {{ d.calculadoEm | date:'HH:mm:ss' }}.</small>
+
+  <h3>Nós em défice <small>(prioridade 1 = mais importante)</small></h3>
+  <div class="scroll">
+    <table class="tabela">
+      <thead>
+        <tr>
+          <th rowspan="2">Nó</th>
+          <th rowspan="2" class="num">Prio</th>
+          <th rowspan="2" class="num">Pedido (kWh)</th>
+          <th colspan="3" class="grupo">Origem da energia (kWh)</th>
+          <th colspan="2" class="grupo">Resultado (kWh)</th>
+          <th rowspan="2">Central</th>
+        </tr>
+        <tr>
+          <th class="num">Outros nós</th><th class="num">Bateria</th><th class="num">Central</th>
+          <th class="num">Satisfeito</th><th class="num">Não satisfeito</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of resultados(); track r.nodeId + '-' + r.prioridade) {
+          <tr>
+            <td>{{ r.nodeId }}</td>
+            <td class="num">{{ r.prioridade }}</td>
+            <td class="num">{{ r.pedidoKwh | number:'1.0-3' }}</td>
+            <td class="num sep">{{ r.deOutrosNodesKwh | number:'1.0-3' }}</td>
+            <td class="num">{{ r.daBateriaKwh | number:'1.0-3' }}</td>
+            <td class="num">{{ r.daCentralKwh | number:'1.0-3' }}</td>
+            <td class="num sep">{{ r.satisfeitoKwh | number:'1.0-3' }}</td>
+            <td class="num" [class.mau-txt]="r.naoSatisfeitoKwh > 0">{{ r.naoSatisfeitoKwh | number:'1.0-3' }}</td>
+            <td class="sep">
+              @if (r.pedidoCentralPendente) { <span class="chip aviso">a aguardar</span> } @else { — }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="9" class="vazio">Sem défices.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Transferências</h3>
+  <div class="scroll">
+    <table class="tabela">
+      <thead>
+        <tr><th>Origem</th><th>Destino</th><th>Tipo</th><th class="num">kWh</th><th class="num">kW</th></tr>
+      </thead>
+      <tbody>
+        @for (t of transferencias(); track $index) {
+          <tr>
+            <td>{{ t.origem }}</td><td>{{ t.destino }}</td><td>{{ tipo(t.tipo) }}</td>
+            <td class="num">{{ t.kwh | number:'1.0-3' }}</td><td class="num">{{ t.kw | number:'1.0-3' }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="vazio">Sem transferências.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+} @else {
+  <div class="mudo">Ainda sem alocação calculada (coordinator sem resposta ou sem nós).</div>
+}

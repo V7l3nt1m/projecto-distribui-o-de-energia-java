@@ -1,0 +1,82 @@
+<div class="cabecalho">
+  <h1>Central de produção e reserva</h1>
+  @if (status()) { <small>{{ status() }}</small> }
+</div>
+
+<app-alerta [erro]="erroLeitura()" />
+
+<!-- ───────── Estado actual ───────── -->
+@if (lido()) {
+  @if (central(); as c) {
+    <div class="kpis">
+      <div class="kpi ok"><span class="rotulo">Estado</span><span class="valor">configurada</span></div>
+      <div class="kpi">
+        <span class="rotulo">Energia disponível agora</span>
+        <span class="valor">
+          {{ store.centralEnergia() !== null ? (store.centralEnergia() | number:'1.0-3') : '—' }}
+          <span class="unidade">kWh</span>
+        </span>
+      </div>
+    </div>
+
+    <section class="painel">
+      <div class="painel-topo"><h2>Parâmetros actuais</h2><small>id: <code>{{ c.id }}</code></small></div>
+      <div class="scroll">
+        <table class="tabela">
+          <thead>
+            <tr>
+              <th colspan="2" class="grupo">Produção (kW)</th>
+              <th colspan="3" class="grupo">Armazenamento (kWh)</th>
+              <th class="grupo">Fornecimento (kW)</th>
+            </tr>
+            <tr>
+              <th class="num">Capacidade</th><th class="num">Actual</th>
+              <th class="num">Capacidade</th><th class="num">Energia armazenada</th><th class="num">Reserva mínima</th>
+              <th class="num">Limite</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num">{{ c.capProd }}</td><td class="num">{{ c.prodAtual }}</td>
+              <td class="num sep">{{ c.capStorage }}</td><td class="num">{{ c.energiaArmaz }}</td><td class="num">{{ c.reservaMin }}</td>
+              <td class="num sep">{{ c.limitFornecimento }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  } @else {
+    <div class="alerta">A central ainda não está configurada. Preencha o formulário e clique em «Criar central».</div>
+  }
+}
+
+<!-- ───────── Configurar ───────── -->
+<section class="painel">
+  <div class="painel-topo"><h2>Configurar central</h2></div>
+  <div class="painel-corpo">
+    <app-alerta [erro]="erro()" [info]="info()" />
+    <div class="form-grupos">
+      <fieldset>
+        <legend>Produção (kW)</legend>
+        <label>Capacidade <input type="number" step="any" [(ngModel)]="f.capProd"></label>
+        <label>Produção actual <input type="number" step="any" [(ngModel)]="f.prodAtual"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Armazenamento (kWh)</legend>
+        <label>Capacidade <input type="number" step="any" [(ngModel)]="f.capStorage"></label>
+        <label>Energia armazenada <input type="number" step="any" [(ngModel)]="f.energiaArmaz"></label>
+        <label>Reserva mínima <input type="number" step="any" [(ngModel)]="f.reservaMin"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Fornecimento (kW)</legend>
+        <label>Limite <input type="number" step="any" [(ngModel)]="f.limitFornecimento"></label>
+      </fieldset>
+    </div>
+    <div class="form-botoes">
+      <button type="button" (click)="criar()">Criar central</button>
+      <button type="button" (click)="actualizar()" [disabled]="!central()">Guardar alterações</button>
+      <button type="button" (click)="copiarActuais()" [disabled]="!central()">Copiar valores actuais</button>
+    </div>
+    <p><small>«Criar» só funciona uma vez (a 2.ª tentativa devolve 409); depois use «Guardar alterações». A validação é feita pelo backend.</small></p>
+  </div>
+</section>

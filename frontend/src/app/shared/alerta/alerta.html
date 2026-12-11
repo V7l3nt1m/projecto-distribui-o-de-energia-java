@@ -1,0 +1,16 @@
+@if (erro(); as e) {
+  <div class="alerta">
+    <strong>{{ e.origem }} — {{ e.status > 0 ? e.status : 'sem resposta' }} {{ e.titulo }}</strong>
+    <div>{{ e.detalhe }}</div>
+    @if ((e.campos | keyvalue).length) {
+      <ul>
+        @for (c of e.campos | keyvalue; track c.key) {
+          <li><code>{{ c.key }}</code>: {{ c.value }}</li>
+        }
+      </ul>
+    }
+  </div>
+}
+@if (info(); as i) {
+  <div class="info">{{ i }}</div>
+}

@@ -109,6 +109,8 @@ public class KafkaConsService {
         EstadoNode node = copiaDe(nodeId);
         Object nome = dados(evt).get("nome");
         if (nome != null) node.setNome(nome.toString());
+        Integer porta = inteiro(dados(evt).get("porta"));                 
+        if (porta != null) node.setPorta(porta);
         node.setVivo(true);
         node.setUltimoSinal(Instant.now());
         coordenadorService.registarOuActualizar(node);
@@ -117,10 +119,15 @@ public class KafkaConsService {
 
     private void onHeartbeat(EventTransport evt) {
         String nodeId = evt.sourceNodeId();
-        if (coordenadorService.registarHeartbeat(nodeId)) {
-            kafkaProdService.publicarPedidoEstado(nodeId);   // desconhecido / sem estado / voltou
+        Integer porta = inteiro(dados(evt).get("porta"));                  // NOVO
+        if (coordenadorService.registarHeartbeat(nodeId, porta)) {         // NOVO argumento
+            kafkaProdService.publicarPedidoEstado(nodeId);
         }
     }
+    private static Integer inteiro(Object o) {                             // NOVO (junto aos helpers)
+        return o instanceof Number n ? n.intValue() : null;
+    }
+    
 
     /** SURPLUS, DEFICIT e EQUILIBRIUM: o nó republica o balanço completo. */
     private void onBalanco(EventTransport evt) {

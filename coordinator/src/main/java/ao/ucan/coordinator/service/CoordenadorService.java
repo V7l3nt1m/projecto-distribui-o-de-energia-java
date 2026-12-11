@@ -78,7 +78,7 @@ public class CoordenadorService
      * Regista o heartbeat. Se o nó é desconhecido, ainda não enviou estado completo,
      * ou estava dado como morto, regista-o e devolve true = "pede-lhe que republique o estado".
      */
-    public boolean registarHeartbeat(String nodeId) {
+    public boolean registarHeartbeat(String nodeId, Integer porta) {
         Instant agora = Instant.now();
         boolean[] pedir = {false};
 
@@ -93,7 +93,8 @@ public class CoordenadorService
                 pedir[0] = true;
             }
             if (!Boolean.TRUE.equals(n.getEstadoCompleto())) pedir[0] = true;
-
+            
+            if (porta != null) n.setPorta(porta);
             n.setVivo(true);
             n.setUltimoSinal(agora);
 

@@ -17,6 +17,7 @@ public class EstadoNode {
 
     private String nodeId;
     private String nome;
+    private Integer porta;
 
     // Balanço
     @Builder.Default private BigDecimal producaoKwh = BigDecimal.ZERO;

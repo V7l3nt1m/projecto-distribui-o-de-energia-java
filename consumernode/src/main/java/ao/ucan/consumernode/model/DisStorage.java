@@ -5,6 +5,7 @@
 package ao.ucan.consumernode.model;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -34,6 +35,8 @@ public class DisStorage
     private String nodeId;
     @NotNull
     @DecimalMin("0.01")
+    @NotBlank
+    private String nome;
     private BigDecimal capMax;
     @NotNull
     @DecimalMin("0.00")

@@ -1,0 +1,256 @@
+<!-- ───────── Cabeçalho do nó ───────── -->
+@if (no(); as n) {
+  <div class="cabecalho">
+    <h1>{{ n.nodeId }}</h1>
+    <span class="chip" [class.ok]="n.vivo" [class.mau]="!n.vivo">{{ n.vivo ? 'VIVO' : 'MORTO' }}</span>
+    <span class="chip" [class.ok]="n.estadoCompleto" [class.aviso]="!n.estadoCompleto">
+      estado {{ n.estadoCompleto ? 'completo' : 'incompleto' }}
+    </span>
+    <small>porta {{ n.porta ?? '—' }} · {{ status() }}</small>
+  </div>
+  @if (!base()) {
+    <div class="alerta">
+      O coordinator ainda não recebeu a <b>porta</b> deste nó (falta o patch do backend, ou aguarde um heartbeat de 5 s).
+    </div>
+  }
+} @else {
+  <div class="alerta">O coordinator não conhece o nó "{{ nodeId() }}".</div>
+}
+
+<app-alerta [erro]="erroNo()" />
+<app-alerta [erro]="erro()" [info]="info()" />
+
+<!-- ───────── Balanço ───────── -->
+@if (balanco(); as b) {
+  <div class="kpis">
+    <div class="kpi"><span class="rotulo">Produção</span>
+      <span class="valor">{{ b.producaoKwh | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi"><span class="rotulo">Consumo</span>
+      <span class="valor">{{ b.consumoKwh | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi" [class.ok]="b.balanco > 0" [class.mau]="b.balanco < 0">
+      <span class="rotulo">Balanço · {{ b.situacaoEnergetica }}</span>
+      <span class="valor">{{ b.balanco > 0 ? '+' : '' }}{{ b.balanco | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi"><span class="rotulo">Energia nas baterias</span>
+      <span class="valor">{{ b.energiaDisponivelBatKwh | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi"><span class="rotulo">Espaço nas baterias</span>
+      <span class="valor">{{ b.espacoDisponivelBatKwh | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi"><span class="rotulo">Carga necessária</span>
+      <span class="valor">{{ b.cargaNecessariaKwh | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+    <div class="kpi"><span class="rotulo">Descarga necessária</span>
+      <span class="valor">{{ b.descargaNecessariaKwh | number:'1.0-3' }} <span class="unidade">kWh</span></span></div>
+  </div>
+  @if ((b.deficitPorPrioridade | keyvalue).length) {
+    <p>
+      <b>Défice por prioridade:</b>
+      @for (kv of b.deficitPorPrioridade | keyvalue; track kv.key) {
+        <span class="chip mau">P{{ kv.key }}: {{ kv.value | number:'1.0-3' }} kWh</span>
+      }
+    </p>
+  }
+}
+
+<!-- ───────── Dispositivos (uma aba por tipo) ───────── -->
+<section class="painel">
+  <div class="abas">
+    <button type="button" [class.activa]="aba() === 'consumo'" (click)="aba.set('consumo')">
+      Consumo <span class="contador">{{ disp()?.consumoDevices?.length ?? 0 }}</span>
+    </button>
+    <button type="button" [class.activa]="aba() === 'producao'" (click)="aba.set('producao')">
+      Produção <span class="contador">{{ disp()?.producaoDevices?.length ?? 0 }}</span>
+    </button>
+    <button type="button" [class.activa]="aba() === 'storage'" (click)="aba.set('storage')">
+      Baterias <span class="contador">{{ disp()?.storageDevices?.length ?? 0 }}</span>
+    </button>
+  </div>
+
+  <!-- ===== CONSUMO ===== -->
+  @if (aba() === 'consumo') {
+    <div class="scroll">
+      <table class="tabela">
+        <thead>
+          <tr><th>Nome</th><th class="num">Potência (kW)</th><th class="num">Prioridade</th>
+              <th>Perfil de utilização</th><th>Estado</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (d of disp()?.consumoDevices ?? []; track d.id) {
+            <tr>
+              <td>{{ d.nome }}</td>
+              <td class="num">{{ d.potencia }}</td>
+              <td class="num">{{ d.prioridade }}</td>
+              <td>{{ d.perfilUtilInicio ?? '—' }} → {{ d.perfilUtilFim ?? '—' }}</td>
+              <td>
+                <select [ngModel]="d.estado" (ngModelChange)="mudarEstado('consumo', d.id, $event)">
+                  @for (e of estados.consumo; track e) { <option [value]="e">{{ e }}</option> }
+                </select>
+              </td>
+              <td class="acoes">
+                <button type="button" (click)="editarConsumo(d)">Editar</button>
+                <button type="button" (click)="remover('consumo', d.id)">Remover</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="vazio">Sem dispositivos de consumo.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="painel-corpo">
+      <small>Novos dispositivos nascem DESLIGADO: só contam para o balanço depois de LIGADO.</small>
+      <h3>{{ editC ? 'Editar dispositivo' : 'Novo dispositivo' }}</h3>
+      <div class="form-grupos">
+        <fieldset>
+          <legend>Dispositivo</legend>
+          <label>Nome <input [(ngModel)]="fc.nome"></label>
+          <label>Prioridade (1-5) <input type="number" step="any" [(ngModel)]="fc.prioridade"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Consumo</legend>
+          <label>Potência (kW) <input type="number" step="any" [(ngModel)]="fc.potencia"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Perfil de utilização</legend>
+          <label>Início <input type="time" step="1" [(ngModel)]="fc.inicio"></label>
+          <label>Fim <input type="time" step="1" [(ngModel)]="fc.fim"></label>
+        </fieldset>
+      </div>
+      <div class="form-botoes">
+        <button type="button" (click)="gravarConsumo()">{{ editC ? 'Guardar alterações' : 'Adicionar' }}</button>
+        @if (editC) { <button type="button" (click)="cancelarConsumo()">Cancelar edição</button> }
+      </div>
+    </div>
+  }
+
+  <!-- ===== PRODUÇÃO ===== -->
+  @if (aba() === 'producao') {
+    <div class="scroll">
+      <table class="tabela">
+        <thead>
+          <tr><th>Nome</th><th class="num">Capacidade (kW)</th><th class="num">Produção actual (kW)</th>
+              <th>Perfil de produção</th><th>Estado</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (d of disp()?.producaoDevices ?? []; track d.id) {
+            <tr>
+              <td>{{ d.nome }}</td>
+              <td class="num">{{ d.capacidade }}</td>
+              <td class="num">{{ d.prodAtual }}</td>
+              <td>{{ d.perfilInicio ?? '—' }} → {{ d.perfilFim ?? '—' }}</td>
+              <td>
+                <select [ngModel]="d.estado" (ngModelChange)="mudarEstado('producao', d.id, $event)">
+                  @for (e of estados.producao; track e) { <option [value]="e">{{ e }}</option> }
+                </select>
+              </td>
+              <td class="acoes">
+                <button type="button" (click)="editarProducao(d)">Editar</button>
+                <button type="button" (click)="remover('producao', d.id)">Remover</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="vazio">Sem dispositivos de produção.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="painel-corpo">
+      <small>Novos dispositivos nascem INACTIVO: só produzem para o balanço depois de ACTIVO.</small>
+      <h3>{{ editP ? 'Editar dispositivo' : 'Novo dispositivo' }}</h3>
+      <div class="form-grupos">
+        <fieldset>
+          <legend>Dispositivo</legend>
+          <label>Nome <input [(ngModel)]="fp.nome"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Produção</legend>
+          <label>Capacidade (kW) <input type="number" step="any" [(ngModel)]="fp.capacidade"></label>
+          <label>Produção actual (kW) <input type="number" step="any" [(ngModel)]="fp.prodAtual"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Perfil de produção</legend>
+          <label>Início <input type="time" step="1" [(ngModel)]="fp.inicio"></label>
+          <label>Fim <input type="time" step="1" [(ngModel)]="fp.fim"></label>
+        </fieldset>
+      </div>
+      <div class="form-botoes">
+        <button type="button" (click)="gravarProducao()">{{ editP ? 'Guardar alterações' : 'Adicionar' }}</button>
+        @if (editP) { <button type="button" (click)="cancelarProducao()">Cancelar edição</button> }
+      </div>
+    </div>
+  }
+
+  <!-- ===== BATERIAS ===== -->
+  @if (aba() === 'storage') {
+    <div class="scroll">
+      <table class="tabela">
+        <thead>
+          <tr>
+            <th rowspan="2">Bateria</th>
+            <th colspan="3" class="grupo">Energia (kWh)</th>
+            <th colspan="2" class="grupo">Limites de potência (kW)</th>
+            <th rowspan="2">Estado</th>
+            <th rowspan="2"></th>
+          </tr>
+          <tr>
+            <th class="num">Capacidade</th><th class="num">Armazenada</th><th class="num">Reserva mín.</th>
+            <th class="num">Carga</th><th class="num">Descarga</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of disp()?.storageDevices ?? []; track d.id) {
+            <tr>
+              <td>{{ d.nome }}</td>   <!-- ← AGORA USA O NOME -->
+              <td class="num sep">{{ d.capMax }}</td>
+              <td class="num">{{ d.energArmazenada }}</td>
+              <td class="num">{{ d.reservMin }}</td>
+              <td class="num sep">{{ d.limCarga }}</td>
+              <td class="num">{{ d.limDescarga }}</td>
+              <td class="sep">
+                <select [ngModel]="d.estado" (ngModelChange)="mudarEstado('storage', d.id, $event)">
+                  @for (e of estados.storage; track e) { <option [value]="e">{{ e }}</option> }
+                </select>
+              </td>
+              <td class="acoes">
+                <button type="button" (click)="editarBateria(d)">Editar</button>
+                <button type="button" (click)="remover('storage', d.id)">Remover</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="8" class="vazio">Sem baterias.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="painel-corpo">
+      <small>Novas baterias nascem ACTIVO.</small>
+      <h3>{{ editB ? 'Editar bateria' : 'Nova bateria' }}</h3>
+      <div class="form-grupos">
+        <fieldset>
+          <legend>Bateria</legend>
+          <label>Nome <input [(ngModel)]="fb.nome"></label>   <!-- ← NOVO -->
+        </fieldset>
+        <fieldset>
+          <legend>Energia (kWh)</legend>
+          <label>Capacidade máxima <input type="number" step="any" [(ngModel)]="fb.capMax"></label>
+          <label>Energia armazenada <input type="number" step="any" [(ngModel)]="fb.energArmazenada"></label>
+          <label>Reserva mínima <input type="number" step="any" [(ngModel)]="fb.reservMin"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Limites de potência (kW)</legend>
+          <label>Carga <input type="number" step="any" [(ngModel)]="fb.limCarga"></label>
+          <label>Descarga <input type="number" step="any" [(ngModel)]="fb.limDescarga"></label>
+        </fieldset>
+      </div>
+      <div class="form-botoes">
+        <button type="button" (click)="gravarBateria()">{{ editB ? 'Guardar alterações' : 'Adicionar' }}</button>
+        @if (editB) { <button type="button" (click)="cancelarBateria()">Cancelar edição</button> }
+      </div>
+    </div>
+  }
+</section>
+
+<!-- ───────── Alocação ───────── -->
+<section class="painel">
+  <div class="painel-topo"><h2>Alocação</h2><small>(linhas que envolvem este nó)</small></div>
+  <div class="painel-corpo">
+    <app-alocacao [dados]="store.alocacao()" [nodeId]="nodeId()" />
+  </div>
+</section>
