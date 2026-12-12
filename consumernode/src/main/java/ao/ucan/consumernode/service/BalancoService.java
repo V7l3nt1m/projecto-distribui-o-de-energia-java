@@ -116,29 +116,29 @@ public void aoAlterarDispositivo(DispositivoAlteradoEvent event) {
 }
     
         private Map<Integer, BigDecimal> calcularDeficitPorPrioridade(BigDecimal deficitReal) {
-    if (deficitReal.signum() <= 0) return new TreeMap<>();
+        if (deficitReal.signum() <= 0) return new TreeMap<>();
 
-    LocalTime agora = LocalTime.now();
-    BigDecimal restante = deficitReal;
-    Map<Integer, BigDecimal> resultado = new TreeMap<>();
+        LocalTime agora = LocalTime.now();
+        BigDecimal restante = deficitReal;
+        Map<Integer, BigDecimal> resultado = new TreeMap<>();
 
-    // Dispositivos de consumo ligados, dentro do perfil, ordenados por prioridade
-    List<DisConsumoResponseDTO> dispositivos = disConsumoService.getAllDevices().stream()
-    .filter(d -> d.estado() == EstadoConsumo.LIGADO)
-    .filter(d -> dentroDoPerfil(agora, d.perfilUtilInicio(), d.perfilUtilFim()))
-    .sorted(Comparator.comparing(DisConsumoResponseDTO::prioridade))
-    .toList();
+        // O défice recai primeiro nos dispositivos menos importantes (5 antes de 1)
+        List<DisConsumoResponseDTO> dispositivos = disConsumoService.getAllDevices().stream()
+            .filter(d -> d.estado() == EstadoConsumo.LIGADO || d.estado() == EstadoConsumo.ACTIVO)
+            .filter(d -> dentroDoPerfil(agora, d.perfilUtilInicio(), d.perfilUtilFim()))
+            .sorted(Comparator.comparing(DisConsumoResponseDTO::prioridade).reversed())
+            .toList();
 
-    for (DisConsumoResponseDTO d : dispositivos) {
-        if (restante.signum() <= 0) break;
-
-        BigDecimal contribuicao = d.potencia().min(restante);
-        resultado.merge(d.prioridade(), contribuicao, BigDecimal::add);
-        restante = restante.subtract(contribuicao);
+        for (DisConsumoResponseDTO d : dispositivos) {
+            if (restante.signum() <= 0) break;
+            BigDecimal contribuicao = d.potencia()
+                .multiply(appPropriedades.getIntervaloHoras())
+                .min(restante);
+            resultado.merge(d.prioridade(), contribuicao, BigDecimal::add);
+            restante = restante.subtract(contribuicao);
+        }
+        return resultado;
     }
-
-    return resultado;
-}
         
         private boolean dentroDoPerfil(LocalTime agora, LocalTime inicio, LocalTime fim) {
         if (inicio == null || fim == null) return true;
@@ -173,6 +173,18 @@ public void aoAlterarDispositivo(DispositivoAlteradoEvent event) {
     public void hearbeat()
     {
         kafkaConsService.publicarHeartBeat();
+    }
+    
+    private String ultimoBalanco;
+
+    @Scheduled(fixedRate = 15000)
+    public void reavaliarPerfis() {
+        SituacaoEnergeticaResponseDTO b = balancoAtualNode();
+        String actual = b.producaoKwh() + "|" + b.consumoKwh() + "|" + b.deficitPorPrioridade();
+        if (!actual.equals(ultimoBalanco)) {
+            ultimoBalanco = actual;
+            publicarEstadoEnergetico();
+        }
     }
     
     public synchronized void publicarEstadoEnergetico() {

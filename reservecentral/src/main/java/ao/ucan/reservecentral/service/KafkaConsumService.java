@@ -38,7 +38,13 @@ public class KafkaConsumService {
         eventosVistos.marcar(evt.eventId());   // só depois de sucesso (se falhar, o retry volta a entrar)
     }
 
-    private void processarPedido(EventTransport evt) {
+    private void processarPedido(EventTransport evt) 
+    {
+        if (evt.timestamp() != null
+                && evt.timestamp().isBefore(java.time.Instant.now().minusSeconds(15))) {
+                log.warn("Pedido atrasado ignorado: {}", evt.correlationId());
+                return;
+                }
         String corr = evt.correlationId();
         Map<String, Object> dados = evt.dados();
         if (corr == null || dados == null || dados.get("requestedKwh") == null) {

@@ -2,6 +2,7 @@ package ao.ucan.consumernode.service;
 
 import ao.ucan.consumernode.config.AppPropertiesConfig;
 import ao.ucan.consumernode.dto.EventTransport;
+import ao.ucan.consumernode.dto.TipoEvento;
 import ao.ucan.consumernode.util.DeduplicadorEventos;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -48,7 +49,13 @@ public class RequisicaoService
         }
 
         log.info("Comando recebido em {}: {} (allocationId={})", appProp.getNodeId(), evt.tipo(), allocationId);
-
+        boolean comandoBateria = evt.tipo() == TipoEvento.ENERGY_STORAGE_CHARGE
+                || evt.tipo() == TipoEvento.ENERGY_STORAGE_DISCHARGE;
+        if (comandoBateria && evt.timestamp() != null
+                && evt.timestamp().isBefore(java.time.Instant.now().minusSeconds(30))) {
+            log.warn("Comando atrasado ignorado: {} de {}", evt.tipo(), evt.timestamp());
+            return;
+        }
         switch (evt.tipo()) {
             case ENERGY_STORAGE_CHARGE -> aplicarCarga(evt);
             case ENERGY_STORAGE_DISCHARGE -> aplicarDescarga(evt);

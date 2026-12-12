@@ -29,6 +29,7 @@ public enum TipoEvento
     // Eventos de disponibilidade (extensão)
     ENERGY_NODE_ONLINE,
     ENERGY_NODE_HEARTBEAT,
-    ENERGY_STATE_REQUEST
+    ENERGY_STATE_REQUEST,
+    ENERGY_EQUILIBRIUM
     
 }

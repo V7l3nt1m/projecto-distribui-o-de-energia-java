@@ -35,6 +35,10 @@ public class DisProducaoService
     
     public DisProducaoResponseDTO salvar(DisProducaoRequestDTO dto)
     {
+        if (dto.prodAtual().compareTo(dto.capacidade()) > 0) {
+            throw new IllegalArgumentException("prodAtual não pode exceder a capacidade");
+        }
+        
        DisProducao modelProducao = new DisProducao();
        modelProducao.setNodeId(appProp.getNodeId());
        modelProducao.setNome(dto.nome());
@@ -70,6 +74,10 @@ public class DisProducaoService
     
     public DisProducaoResponseDTO actualizarById(String id, DisProducaoRequestDTO dto)
     {
+        if (dto.prodAtual().compareTo(dto.capacidade()) > 0) {
+            throw new IllegalArgumentException("prodAtual não pode exceder a capacidade");
+        }
+        
          DisProducao dispositivoObtido = repository.findById(id)
         .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Producao não encontrado: " + id));
         

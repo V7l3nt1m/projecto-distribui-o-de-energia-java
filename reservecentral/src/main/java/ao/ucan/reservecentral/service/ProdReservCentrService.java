@@ -119,7 +119,7 @@ public class ProdReservCentrService {
                 }
             }
 
-            // 2) Calcular: produção primeiro, depois reserva, limitado por limitFornecimento/janela
+            // 2) Calcular: reserva primeiro, depois produção, limitado por limitFornecimento/janela
             rolarJanela(c, Instant.now());
             Disponivel d = calcular(c);
 

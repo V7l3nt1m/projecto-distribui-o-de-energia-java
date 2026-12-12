@@ -83,6 +83,7 @@ public class DisStorageService
             throw new IllegalArgumentException("reservMin não pode exceder capMax");
         }
                 
+        dispositivoObtido.setNome(dto.nome());
         dispositivoObtido.setCapMax(dto.capMax());
         dispositivoObtido.setEnergArmazenada(dto.energArmazenada());
         dispositivoObtido.setReservMin(dto.reservMin());
