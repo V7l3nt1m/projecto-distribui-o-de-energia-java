@@ -21,7 +21,11 @@ const novoConsumo = () => ({
   nome: '', potencia: null as number | null, prioridade: null as number | null, inicio: '', fim: '',
 });
 const novaProducao = () => ({
-  nome: '', capacidade: null as number | null, prodAtual: null as number | null, inicio: '', fim: '',
+  nome: '',
+  capacidade: null as number | null,
+  prodAtual: null as number | null,  // ← NOVO
+  inicio: '',
+  fim: '',
 });
 const novaBateria = () => ({
   nome:'', capMax: null as number | null, energArmazenada: null as number | null, reservMin: null as number | null,
@@ -119,7 +123,7 @@ export class NoPage {
   protected gravarProducao() {
     const base = this.base(); if (!base) return;
     const f = this.fp, id = this.editP;
-    const body = { nome: f.nome, capacidade: f.capacidade, prodAtual: f.prodAtual,
+    const body = { nome: f.nome, capacidade: f.capacidade,prodAtual: f.prodAtual ?? f.capacidade,
                    perfilInicio: hora(f.inicio), perfilFim: hora(f.fim) };
     this.correr(id ? this.api.actualizar(base, 'producao', id, body) : this.api.criar(base, 'producao', body),
       id ? 'Produção actualizada (PUT)' : 'Produção criada (POST)',

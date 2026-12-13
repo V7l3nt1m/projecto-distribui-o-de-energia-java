@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package ao.ucan.consumernode.service;
 
 import ao.ucan.consumernode.repository.DisProducaoRepository;
@@ -13,7 +9,6 @@ import ao.ucan.consumernode.dto.DisProducaoResponseDTO;
 import ao.ucan.consumernode.dto.DispProducaoEstadoRequestDTO;
 import ao.ucan.consumernode.dto.DispProducaoEstadoResponseDTO;
 import java.util.List;
-import java.util.Optional;
 import ao.ucan.consumernode.config.AppPropertiesConfig;
 import ao.ucan.consumernode.event.DispositivoAlteradoEvent;
 import ao.ucan.consumernode.exception.RecursoNaoEncontradoException;
@@ -21,136 +16,141 @@ import ao.ucan.consumernode.model.EstadoProducao;
 import java.math.BigDecimal;
 import java.time.LocalTime;
 import org.springframework.context.ApplicationEventPublisher;
-/**
- *
- * @author pradopc
- */
+
 @Service
 @RequiredArgsConstructor
-public class DisProducaoService 
+public class DisProducaoService
 {
     private final DisProducaoRepository repository;
     private final AppPropertiesConfig appProp;
     private final ApplicationEventPublisher publisher;
-    
+
+    // ─────────────────────────────────────────────────────────────
+    // Regra única: potência (kW) de um dispositivo
+    // ─────────────────────────────────────────────────────────────
+    /** Potência nominal que o dispositivo debita quando ACTIVO; caso contrário 0. */
+    private BigDecimal potenciaKw(DisProducao d) {
+        return d.getEstado() == EstadoProducao.ACTIVO ? d.getCapacidade() : BigDecimal.ZERO;
+    }
+
+    private void validarCapacidade(BigDecimal capacidade) {
+        if (capacidade == null || capacidade.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Capacidade é obrigatória e deve ser > 0");
+        }
+    }
+
+    private void notificarAlteracao() {
+        publisher.publishEvent(new DispositivoAlteradoEvent(
+            appProp.getNodeId(),
+            DispositivoAlteradoEvent.TipoDispositivoAlterado.PRODUCAO
+        ));
+    }
+
+    private DisProducaoResponseDTO toDto(DisProducao d) {
+        return new DisProducaoResponseDTO(
+            d.getId(), d.getNodeId(), d.getNome(), d.getCapacidade(),
+            d.getProdAtual(), d.getPerfilInicio(), d.getPerfilFim(), d.getEstado()
+        );
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // CRUD
+    // ─────────────────────────────────────────────────────────────
     public DisProducaoResponseDTO salvar(DisProducaoRequestDTO dto)
     {
-        if (dto.prodAtual().compareTo(dto.capacidade()) > 0) {
-            throw new IllegalArgumentException("prodAtual não pode exceder a capacidade");
-        }
-        
-       DisProducao modelProducao = new DisProducao();
-       modelProducao.setNodeId(appProp.getNodeId());
-       modelProducao.setNome(dto.nome());
-       modelProducao.setCapacidade(dto.capacidade());
-       modelProducao.setProdAtual(dto.prodAtual());
-       modelProducao.setEstado(EstadoProducao.INACTIVO);
-       modelProducao.setPerfilInicio(dto.perfilInicio());   // ← NOVO
+        validarCapacidade(dto.capacidade());
+
+        DisProducao modelProducao = new DisProducao();
+        modelProducao.setNodeId(appProp.getNodeId());
+        modelProducao.setNome(dto.nome());
+        modelProducao.setCapacidade(dto.capacidade());
+        modelProducao.setEstado(EstadoProducao.INACTIVO);
+        modelProducao.setProdAtual(potenciaKw(modelProducao));   // INACTIVO → 0
+        modelProducao.setPerfilInicio(dto.perfilInicio());
         modelProducao.setPerfilFim(dto.perfilFim());
-       
-       DisProducao producaoSalvo = repository.save(modelProducao);
-       publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.PRODUCAO));
-       
-       
-       return new DisProducaoResponseDTO(producaoSalvo.getId(), producaoSalvo.getNodeId(),
-               producaoSalvo.getNome(), producaoSalvo.getCapacidade(),
-               producaoSalvo.getProdAtual(),producaoSalvo.getPerfilInicio(),producaoSalvo.getPerfilFim(), producaoSalvo.getEstado());
+
+        DisProducao salvo = repository.save(modelProducao);
+        notificarAlteracao();
+        return toDto(salvo);
     }
-    
+
     public Boolean removerDisp(String id)
     {
-        Boolean dispExists = repository.existsById(id);
-        
-        if(dispExists)
-        {
+        if (repository.existsById(id)) {
             repository.deleteById(id);
-            publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.PRODUCAO));
-
+            notificarAlteracao();
             return true;
         }
-        
-        return false;   
+        return false;
     }
-    
+
     public DisProducaoResponseDTO actualizarById(String id, DisProducaoRequestDTO dto)
     {
-        if (dto.prodAtual().compareTo(dto.capacidade()) > 0) {
-            throw new IllegalArgumentException("prodAtual não pode exceder a capacidade");
-        }
-        
-         DisProducao dispositivoObtido = repository.findById(id)
-        .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Producao não encontrado: " + id));
-        
-        dispositivoObtido.setNome(dto.nome());
-        dispositivoObtido.setCapacidade(dto.capacidade());
-        dispositivoObtido.setProdAtual(dto.prodAtual());
-        dispositivoObtido.setPerfilInicio(dto.perfilInicio());
-        dispositivoObtido.setPerfilFim(dto.perfilFim());
-        
-        repository.save(dispositivoObtido);
-        publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.PRODUCAO));
+        validarCapacidade(dto.capacidade());
 
-        
-        return new DisProducaoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
-                dispositivoObtido.getNome(), dispositivoObtido.getCapacidade(),
-                dispositivoObtido.getProdAtual(),dispositivoObtido.getPerfilInicio(),dispositivoObtido.getPerfilFim(), dispositivoObtido.getEstado());
+        DisProducao d = repository.findById(id)
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Producao não encontrado: " + id));
+
+        d.setNome(dto.nome());
+        d.setCapacidade(dto.capacidade());
+        d.setPerfilInicio(dto.perfilInicio());
+        d.setPerfilFim(dto.perfilFim());
+        d.setProdAtual(potenciaKw(d));      // acompanha a nova capacidade se estiver ACTIVO
+
+        repository.save(d);
+        notificarAlteracao();
+        return toDto(d);
     }
-    
+
     public DispProducaoEstadoResponseDTO alterarEstado(String id, DispProducaoEstadoRequestDTO dto)
     {
-        DisProducao dispositivoObtido = repository.findById(id)
-        .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Producao não encontrado: " + id));
-        
-        dispositivoObtido.setEstado(dto.estado());
-        
-        repository.save(dispositivoObtido);
-        publisher.publishEvent(new DispositivoAlteradoEvent(appProp.getNodeId(), DispositivoAlteradoEvent.TipoDispositivoAlterado.PRODUCAO));
+        DisProducao d = repository.findById(id)
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Producao não encontrado: " + id));
 
-        
-        return new DispProducaoEstadoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
-                dispositivoObtido.getNome(), dispositivoObtido.getEstado());
+        d.setEstado(dto.estado());
+        d.setProdAtual(potenciaKw(d));      // ACTIVO → capacidade, outro estado → 0
+
+        repository.save(d);
+        notificarAlteracao();
+
+        return new DispProducaoEstadoResponseDTO(d.getId(), d.getNodeId(), d.getNome(), d.getEstado());
     }
-    
+
     public DisProducaoResponseDTO getById(String id)
     {
-        DisProducao dispositivoObtido = repository.findById(id)
-        .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Producao não encontrado: " + id));
-        
-        return new DisProducaoResponseDTO(dispositivoObtido.getId(), dispositivoObtido.getNodeId(),
-                dispositivoObtido.getNome(), dispositivoObtido.getCapacidade(),
-                dispositivoObtido.getProdAtual(),dispositivoObtido.getPerfilInicio(),dispositivoObtido.getPerfilFim(), dispositivoObtido.getEstado());
+        DisProducao d = repository.findById(id)
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Dispositivo de Producao não encontrado: " + id));
+        return toDto(d);
     }
-    
+
     public List<DisProducaoResponseDTO> getAllDevices()
     {
-        List<DisProducao> todosDevices = repository.findAll();
-        
-        return todosDevices.stream()
-                .map(fnctn -> new DisProducaoResponseDTO(fnctn.getId(), fnctn.getNodeId(), fnctn.getNome(),
-                        fnctn.getCapacidade(), fnctn.getProdAtual(),fnctn.getPerfilInicio(),fnctn.getPerfilFim(), fnctn.getEstado()))
-                .toList();
+        return repository.findAll().stream().map(this::toDto).toList();
     }
-    
-    public BigDecimal getProducaoAtualKwh(BigDecimal intervaloHoras) {
-    BigDecimal producaoKwh = BigDecimal.ZERO;
-    LocalTime agora = LocalTime.now();
 
-    for (DisProducao dispositivo : repository.findAll()) {
-        if (dispositivo.getEstado() == EstadoProducao.ACTIVO
-            && dentroDoPerfil(agora, dispositivo.getPerfilInicio(), dispositivo.getPerfilFim())) {  // ← NOVO
-            BigDecimal energia = dispositivo.getProdAtual().multiply(intervaloHoras);
-            producaoKwh = producaoKwh.add(energia);
+    // ─────────────────────────────────────────────────────────────
+    // Produção do node no intervalo (kWh) — usada pelo BalancoService
+    // ─────────────────────────────────────────────────────────────
+    public BigDecimal getProducaoAtualKwh(BigDecimal intervaloHoras)
+    {
+        BigDecimal producaoKwh = BigDecimal.ZERO;
+        LocalTime agora = LocalTime.now();
+
+        for (DisProducao d : repository.findAll()) {
+            if (dentroDoPerfil(agora, d.getPerfilInicio(), d.getPerfilFim())) {
+                // kW × h = kWh; potenciaKw já é 0 se não estiver ACTIVO
+                producaoKwh = producaoKwh.add(potenciaKw(d).multiply(intervaloHoras));
+            }
         }
+        return producaoKwh;
     }
-    return producaoKwh;
-}
 
-private boolean dentroDoPerfil(LocalTime agora, LocalTime inicio, LocalTime fim) {
-    if (inicio == null || fim == null) return true;
-    if (inicio.equals(fim)) return true;
-    if (inicio.isBefore(fim)) {
-        return !agora.isBefore(inicio) && !agora.isAfter(fim);
+    private boolean dentroDoPerfil(LocalTime agora, LocalTime inicio, LocalTime fim) {
+        if (inicio == null || fim == null) return true;
+        if (inicio.equals(fim)) return true;
+        if (inicio.isBefore(fim)) {
+            return !agora.isBefore(inicio) && !agora.isAfter(fim);
+        }
+        return !agora.isBefore(inicio) || !agora.isAfter(fim);   // perfil que passa a meia-noite
     }
-    return !agora.isBefore(inicio) || !agora.isAfter(fim);
-}
 }
