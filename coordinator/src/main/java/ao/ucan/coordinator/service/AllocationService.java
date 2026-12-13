@@ -73,7 +73,7 @@ public class AllocationService {
     // ─────────────────────────────────────────────────────────────
     // Tipos internos
     // ─────────────────────────────────────────────────────────────
-    private record NodeSnap(String nodeId, BigDecimal excedente, BigDecimal deficit,
+    private record NodeSnap(String nodeId,String nome, BigDecimal excedente, BigDecimal deficit,
                             Map<Integer, BigDecimal> deficitPrio, BigDecimal energiaBat,
                             BigDecimal espacoBat, BigDecimal potCarga, BigDecimal potDescarga,
                             String assinatura) {}
@@ -229,6 +229,9 @@ public class AllocationService {
                 .toList();
             Set<String> vivos = nos.stream().map(NodeSnap::nodeId).collect(Collectors.toSet());
             ultimaConfirmacao.keySet().retainAll(vivos);
+            
+            Map<String, String> nomes = nos.stream()
+        .collect(Collectors.toMap(NodeSnap::nodeId, NodeSnap::nome));
 
             // 1) Episódios
             Map<String, Episodio> eps = new HashMap<>();
@@ -360,7 +363,7 @@ public class AllocationService {
                 BigDecimal sat = r.e.pedido().subtract(nao);
                 boolean pend = nao.signum() > 0 && ep.pendenteCorrelationId != null;
 
-                resultados.add(new ResultadoNodeDTO(n, r.e.prio(), r.e.pedido(), sat, nao,
+                resultados.add(new ResultadoNodeDTO(n,nomes.get(n), r.e.prio(), r.e.pedido(), sat, nao,
                         r.deNodes, r.daBateria, r.daCentral, pend));
                 totalSat = totalSat.add(sat);
                 totalNao = totalNao.add(nao);
@@ -510,8 +513,10 @@ public class AllocationService {
         String sig = String.join("|", norm(n.getProducaoKwh()), norm(n.getConsumoKwh()),
             norm(n.getQtdExcedentekwh()), norm(deficit), prioSig,
             norm(n.getPotenciaMaxCarga()), norm(n.getPotenciaMaxDescarga()));
+        
+        String nome = (n.getNome() == null || n.getNome().isBlank()) ? n.getNodeId() : n.getNome();
 
-        return new NodeSnap(n.getNodeId(), nz(n.getQtdExcedentekwh()), deficit, prio,
+        return new NodeSnap(n.getNodeId(),nome, nz(n.getQtdExcedentekwh()), deficit, prio,
                 nz(n.getEnergiaDisponivelBatKwh()), nz(n.getEspacoDisponivelBatKwh()),
                 nz(n.getPotenciaMaxCarga()), nz(n.getPotenciaMaxDescarga()), sig);
     }

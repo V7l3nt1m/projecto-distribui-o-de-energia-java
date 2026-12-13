@@ -146,7 +146,7 @@ public class DisConsumoService
 
     for (DisConsumo dispositivo : repository.findAll()) {
         if ((dispositivo.getEstado() == EstadoConsumo.LIGADO
-                || dispositivo.getEstado() == EstadoConsumo.ACTIVO)
+                || dispositivo.getEstado() == EstadoConsumo.LIGADO)
             && dentroDoPerfil(agora, dispositivo.getPerfilUtilInicio(), dispositivo.getPerfilUtilFim())) {
             // energia = potência × tempo
             BigDecimal energia = dispositivo.getPotencia().multiply(intervaloHoras);

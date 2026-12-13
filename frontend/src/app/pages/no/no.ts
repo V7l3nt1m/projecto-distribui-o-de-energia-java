@@ -6,7 +6,7 @@ import { EMPTY, Observable, catchError, exhaustMap, filter, forkJoin, of, switch
 import { ApiService } from '../../core/api.service';
 import { CFG, urlDoNo } from '../../core/config';
 import { ErroApi, paraErro } from '../../core/erro';
-import { Balanco, Bateria, Consumo, ESTADOS, Producao, TipoDispositivo, TodosDispositivos } from '../../core/models';
+import { Balanco, Bateria, Consumo, ESTADOS, Producao, TipoDispositivo, TodosDispositivos, NodeInfo } from '../../core/models';
 import { RedeStore } from '../../core/rede.store';
 import { AlertaComponent } from '../../shared/alerta/alerta';
 import { AlocacaoComponent } from '../../shared/alocacao/alocacao';
@@ -59,6 +59,7 @@ export class NoPage {
   protected readonly info = signal<string | null>(null);
   protected readonly estados = ESTADOS;
   protected readonly aba = signal<TipoDispositivo>('consumo');
+  protected readonly nodeInfo = signal<NodeInfo | null>(null);   // "info" já é a mensagem de sucesso
 
   // formulários (objectos simples ligados por ngModel) + id em edição
   protected fc = novoConsumo();  protected editC: string | null = null;
@@ -81,9 +82,11 @@ export class NoPage {
     return forkJoin({
       status: this.api.noStatus(base).pipe(catchError(() => of(null))),
       balanco: this.api.noBalanco(base).pipe(catchError(() => of(null))),
+      nodeInfo: this.api.nodeInfo(base).pipe(catchError(() => of(null))),
       disp: this.api.noTodos(base).pipe(catchError(e => { this.erroNo.set(paraErro(e, this.nodeId())); return of(null); })),
     }).pipe(tap(r => {
       this.status.set(r.status);
+      if (r.nodeInfo) this.nodeInfo.set(r.nodeInfo);
       if (r.balanco) this.balanco.set(r.balanco);
       if (r.disp) { this.disp.set(r.disp); this.erroNo.set(null); }
     }));

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 public record ResultadoNodeDTO(
     String nodeId,
+    String nomeNode,
     Integer prioridade,
     BigDecimal pedidoKwh,
     BigDecimal satisfeitoKwh,

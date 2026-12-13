@@ -120,7 +120,8 @@ public class KafkaConsService {
     private void onHeartbeat(EventTransport evt) {
         String nodeId = evt.sourceNodeId();
         Integer porta = inteiro(dados(evt).get("porta"));                  // NOVO
-        if (coordenadorService.registarHeartbeat(nodeId, porta)) {         // NOVO argumento
+        Object nome = dados(evt).get("nome");
+        if (coordenadorService.registarHeartbeat(nodeId, porta, nome == null ? null : nome.toString())) {         // NOVO argumento
             kafkaProdService.publicarPedidoEstado(nodeId);
         }
     }

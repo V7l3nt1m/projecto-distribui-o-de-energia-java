@@ -35,7 +35,7 @@ public class KafkaConsService
     public void publicarNodeOnline() //quando arranca
     {
         Map<String, Object> dados = new HashMap<>();
-        dados.put("nome", configApp.getNodeId());
+        dados.put("nome", configApp.getNomeNode());
         dados.put("porta", porta);
         
         kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_NODE_ONLINE, null, dados);

@@ -11,7 +11,7 @@
       @for (n of store.nos(); track n.nodeId) {
         <a [routerLink]="['/nos', n.nodeId]" routerLinkActive="activo">
           <span class="ponto" [class.ok]="n.vivo" [class.mau]="!n.vivo"></span>
-          {{ n.nodeId }}
+          {{ n.nome }}
         </a>
       } @empty {
         <span class="menu-vazio">Nenhum nó descoberto</span>

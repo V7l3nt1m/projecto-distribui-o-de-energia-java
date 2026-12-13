@@ -3,13 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { map } from 'rxjs';
 import { CFG } from './config';
 import {
-  AlocacaoHistorico, Balanco, Central, NoEstado, ResultadoGlobal, TipoDispositivo, TodosDispositivos,
+  AlocacaoHistorico, Balanco, Central, NoEstado, ResultadoGlobal,NodeInfo, TipoDispositivo, TodosDispositivos,
 } from './models';
 
 const CAMINHO: Record<TipoDispositivo, string> = {
   consumo: '/api/consumodevice',
   producao: '/api/producaodevice',
-  storage: '/api/storagedevice',
+  storage: '/api/storagedevice'
 };
 
 @Injectable({ providedIn: 'root' })
@@ -39,6 +39,7 @@ export class ApiService {
   noStatus(base: string) { return this.http.get(`${base}/api/consumernode/status`, { responseType: 'text' }); }
   noBalanco(base: string) { return this.http.get<Balanco>(`${base}/api/consumernode/balanco`); }
   noTodos(base: string) { return this.http.get<TodosDispositivos>(`${base}/api/consumernode/getAll`); }
+  nodeInfo(base: string) {return this.http.get<NodeInfo>(`${base}/api/consumernode/info`);}
   criar(base: string, tipo: TipoDispositivo, body: unknown) {
     return this.http.post<unknown>(`${base}${CAMINHO[tipo]}/create`, body);
   }
@@ -51,4 +52,5 @@ export class ApiService {
   alterarEstado(base: string, tipo: TipoDispositivo, id: string, estado: string) {
     return this.http.patch<unknown>(`${base}${CAMINHO[tipo]}/estado/${id}`, { estado });
   }
+
 }

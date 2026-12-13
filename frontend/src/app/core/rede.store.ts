@@ -3,7 +3,7 @@ import { catchError, exhaustMap, filter, forkJoin, of, tap, timer } from 'rxjs';
 import { ApiService } from './api.service';
 import { CFG } from './config';
 import { ErroApi, paraErro } from './erro';
-import { NoEstado, ResultadoGlobal } from './models';
+import { NodeInfo, NoEstado, ResultadoGlobal } from './models';
 
 /** Fonte única do que vem do coordinator e da central (nós, alocação, energia). Faz polling. */
 @Injectable({ providedIn: 'root' })

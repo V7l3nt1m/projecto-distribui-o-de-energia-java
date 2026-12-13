@@ -20,12 +20,14 @@ import org.springframework.stereotype.Component;
 public class AppPropertiesConfig 
 {
     private String nodeId;
+    private String nomeNode;          // binding automático de app.nome-node
     private BigDecimal intervaloHoras = BigDecimal.ONE;
-    
+
     @PostConstruct
     void validar() {
-    if (intervaloHoras == null || intervaloHoras.signum() <= 0)
-        throw new IllegalStateException("app.intervalo-horas tem de ser > 0");
-}
+        if (intervaloHoras == null || intervaloHoras.signum() <= 0)
+            throw new IllegalStateException("app.intervalo-horas tem de ser > 0");
+        if (nomeNode == null || nomeNode.isBlank()) nomeNode = nodeId;
+    }
 }
 

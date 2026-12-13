@@ -1,7 +1,7 @@
 <!-- ───────── Cabeçalho do nó ───────── -->
 @if (no(); as n) {
   <div class="cabecalho">
-    <h1>{{ n.nodeId }}</h1>
+    <h1>{{ n.nodeId }} - {{ nodeInfo()?.nomeNode ?? no()?.nome ?? nodeId() }}</h1>
     <span class="chip" [class.ok]="n.vivo" [class.mau]="!n.vivo">{{ n.vivo ? 'VIVO' : 'MORTO' }}</span>
     <span class="chip" [class.ok]="n.estadoCompleto" [class.aviso]="!n.estadoCompleto">
       estado {{ n.estadoCompleto ? 'completo' : 'incompleto' }}

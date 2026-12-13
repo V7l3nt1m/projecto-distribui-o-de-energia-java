@@ -124,7 +124,7 @@ public void aoAlterarDispositivo(DispositivoAlteradoEvent event) {
 
         // O défice recai primeiro nos dispositivos menos importantes (5 antes de 1)
         List<DisConsumoResponseDTO> dispositivos = disConsumoService.getAllDevices().stream()
-            .filter(d -> d.estado() == EstadoConsumo.LIGADO || d.estado() == EstadoConsumo.ACTIVO)
+            .filter(d -> d.estado() == EstadoConsumo.LIGADO || d.estado() == EstadoConsumo.LIGADO)
             .filter(d -> dentroDoPerfil(agora, d.perfilUtilInicio(), d.perfilUtilFim()))
             .sorted(Comparator.comparing(DisConsumoResponseDTO::prioridade).reversed())
             .toList();

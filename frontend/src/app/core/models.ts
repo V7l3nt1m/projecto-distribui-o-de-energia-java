@@ -20,6 +20,7 @@ export interface NoEstado {
 
 export interface ResultadoNode {
   nodeId: string;
+  nomeNode: string;
   prioridade: number;
   pedidoKwh: number;
   satisfeitoKwh: number;
@@ -47,6 +48,14 @@ export interface ResultadoGlobal {
   totalCarregado: number;
   excedenteSobrante: number;
   calculadoEm: string | null;
+}
+
+
+export interface NodeInfo {
+  nodeId: string;
+  nomeNode: string;
+  porta: number;
+  updatedAt: string;
 }
 
 export interface AlocacaoHistorico {
