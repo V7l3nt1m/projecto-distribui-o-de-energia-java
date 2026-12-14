@@ -4,18 +4,21 @@ set -euo pipefail
 # ─── Uso ───
 usar() {
     cat <<EOF
-Uso: $0 [--node-id ID] [--nome "Nome do nó"]
+Uso: $0 [--node-id ID] [--nome "Nome do nó"] [--porta N]
 
   --node-id ID    (opcional) Identificador do nó, ex.: NODE-007.
                   Se omitido, é gerado a partir da porta (NODE-001, NODE-002, ...).
   --nome TEXTO    (opcional) Nome legível do nó, ex.: "Escola", "Casa do João".
                   Se omitido, usa o próprio node-id.
+  --porta N       (opcional) Porta HTTP do nó, ex.: 8090.
+                  Se omitida, usa a última porta Java em uso + 1.
   -h, --help      Mostra esta ajuda.
 
 Exemplos:
   $0
   $0 --nome "Escola"
-  $0 --node-id NODE-010 --nome "Centro de Saúde"
+  $0 --porta 8090
+  $0 --node-id NODE-010 --nome "Centro de Saúde" --porta 8095
 EOF
 }
 
@@ -27,13 +30,16 @@ PORTA_BASE_SERVICOS=8080
 # ─── Parâmetros opcionais ───
 ARG_NODE_ID=""
 ARG_NOME_NODE=""
+ARG_PORTA=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --node-id)    ARG_NODE_ID="${2:-}";  shift 2 ;;
-        --node-id=*)  ARG_NODE_ID="${1#*=}"; shift ;;
+        --node-id)    ARG_NODE_ID="${2:-}";    shift 2 ;;
+        --node-id=*)  ARG_NODE_ID="${1#*=}";   shift ;;
         --nome)       ARG_NOME_NODE="${2:-}";  shift 2 ;;
         --nome=*)     ARG_NOME_NODE="${1#*=}"; shift ;;
+        --porta)      ARG_PORTA="${2:-}";      shift 2 ;;
+        --porta=*)    ARG_PORTA="${1#*=}";     shift ;;
         -h|--help)    usar; exit 0 ;;
         *) echo "ERRO: parâmetro desconhecido: $1"; usar; exit 1 ;;
     esac
@@ -45,13 +51,31 @@ if [ -n "$ARG_NODE_ID" ] && ! [[ "$ARG_NODE_ID" =~ ^[A-Za-z0-9._-]+$ ]]; then
     exit 1
 fi
 
-# ─── 1) Descobre a última porta Java em uso ───
-ULTIMA_PORTA_JAVA=$(sudo ss -nlpt | grep java | awk '{print $4}' | cut -d: -f2 | sort -n | tail -n1 || true)
+# A porta tem de ser um número entre 1 e 65535
+if [ -n "$ARG_PORTA" ]; then
+    if ! [[ "$ARG_PORTA" =~ ^[0-9]+$ ]] || [ "$ARG_PORTA" -lt 1 ] || [ "$ARG_PORTA" -gt 65535 ]; then
+        echo "ERRO: --porta inválida ('$ARG_PORTA'). Use um número entre 1 e 65535."
+        exit 1
+    fi
+fi
 
-if [ -z "$ULTIMA_PORTA_JAVA" ]; then
-    PORTA_NOVO_NO=$((PORTA_BASE_SERVICOS + 1))
+# ─── 1) Define a porta (do parâmetro ou última porta Java em uso + 1) ───
+if [ -n "$ARG_PORTA" ]; then
+    PORTA_NOVO_NO="$ARG_PORTA"
+
+    # Avisa e aborta se a porta já estiver ocupada
+    if sudo ss -nlpt | awk '{print $4}' | grep -qE ":${PORTA_NOVO_NO}\$"; then
+        echo "ERRO: a porta $PORTA_NOVO_NO já está em uso."
+        exit 1
+    fi
 else
-    PORTA_NOVO_NO=$((ULTIMA_PORTA_JAVA + 1))
+    ULTIMA_PORTA_JAVA=$(sudo ss -nlpt | grep java | awk '{print $4}' | cut -d: -f2 | sort -n | tail -n1 || true)
+
+    if [ -z "$ULTIMA_PORTA_JAVA" ]; then
+        PORTA_NOVO_NO=$((PORTA_BASE_SERVICOS + 1))
+    else
+        PORTA_NOVO_NO=$((ULTIMA_PORTA_JAVA + 1))
+    fi
 fi
 
 # ─── 2) Define o node-id (do parâmetro ou gerado pela porta) ───
@@ -92,7 +116,6 @@ echo "Password gerada: $SENHA_KAFKA_NO"
 # Os nomes à esquerda são as variáveis de ambiente que o Spring lê (não mudar):
 #   NODE_ID, NOME_NODE, SERVER_PORT, KAFKA_USER, KAFKA_PASSWORD
 echo "A arrancar o Consumer Node..."
-sleep 0.5
 
 NODE_ID="$ID_NOVO_NO" \
 NOME_NODE="$NOME_NOVO_NO" \

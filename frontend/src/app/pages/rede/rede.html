@@ -1,8 +1,5 @@
 <div class="cabecalho">
   <h1>Dashboard da rede</h1>
-  <div class="acoes">
-    <button type="button" (click)="recalcular()">Recalcular alocação</button>
-  </div>
 </div>
 
 <app-alerta [erro]="erro()" [info]="info()" />
@@ -58,7 +55,7 @@
         @for (n of store.nos(); track n.nodeId) {
           <tr>
             <td>
-              <a [routerLink]="['/nos', n.nodeId]">{{ n.nodeId }}</a>
+              <a [routerLink]="['/nos', n.nodeId]">{{ n.nome }}</a>
               <span class="sub">porta {{ n.porta ?? '—' }}</span>
             </td>
             <td>

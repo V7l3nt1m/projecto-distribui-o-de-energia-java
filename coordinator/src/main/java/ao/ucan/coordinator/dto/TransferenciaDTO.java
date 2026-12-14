@@ -8,5 +8,7 @@ public record TransferenciaDTO(
     String destino,
     String tipo,
     BigDecimal kwh,
-    BigDecimal kw
+    BigDecimal kw,
+    String nomeNodeOrigem,    // ← NOVO
+    String nomeNodeDestino    // ← NOVO
 ) {}

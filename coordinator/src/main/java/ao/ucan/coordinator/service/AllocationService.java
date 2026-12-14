@@ -432,10 +432,26 @@ public class AllocationService {
 
             // 10) Resultado final
             List<TransferenciaDTO> transferencias = transf.entrySet().stream()
-                .filter(t -> t.getValue().signum() > 0)
-                .map(t -> new TransferenciaDTO(t.getKey().origem(), t.getKey().destino(), t.getKey().tipo(),
-                        t.getValue(), t.getValue().divide(intervaloHoras, 4, RoundingMode.HALF_UP)))
-                .toList();
+    .filter(t -> t.getValue().signum() > 0)
+    .map(t -> {
+        String origem = t.getKey().origem();
+        String destino = t.getKey().destino();
+        
+        // ← Busca o nome do nó (ou usa o nodeId se for CENTRAL)
+        String nomeOrigem = "CENTRAL".equals(origem) 
+            ? "Central" 
+            : coordenadorService.getNodeByNodeId(origem).getNome();
+        String nomeDestino = "CENTRAL".equals(destino) 
+            ? "Central" 
+            : coordenadorService.getNodeByNodeId(destino).getNome();
+        
+        return new TransferenciaDTO(
+            origem, destino, t.getKey().tipo(),
+            t.getValue(), t.getValue().divide(intervaloHoras, 4, RoundingMode.HALF_UP),
+            nomeOrigem, nomeDestino
+        );
+    })
+    .toList();
             BigDecimal totalPedidoCentral = centralNeed.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal sobrante = pool.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
 

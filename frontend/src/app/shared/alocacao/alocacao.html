@@ -31,9 +31,10 @@
         </tr>
       </thead>
       <tbody>
-        @for (r of resultados(); track r.nodeId + '-' + r.prioridade) {
+        @for (r of resultados(); track r.nodeId + '-' + r.prioridade) 
+        {
           <tr>
-            <td>{{ r.nodeId }}</td>
+            <td>{{ r.nomeNode }}</td>
             <td class="num">{{ r.prioridade }}</td>
             <td class="num">{{ r.pedidoKwh | number:'1.0-3' }}</td>
             <td class="num sep">{{ r.deOutrosNodesKwh | number:'1.0-3' }}</td>
@@ -61,7 +62,7 @@
       <tbody>
         @for (t of transferencias(); track $index) {
           <tr>
-            <td>{{ t.origem }}</td><td>{{ t.destino }}</td><td>{{ tipo(t.tipo) }}</td>
+            <td>{{ t.nomeNodeOrigem }}</td><td>{{ t.nomeNodeDestino }}</td><td>{{ tipo(t.tipo) }}</td>
             <td class="num">{{ t.kwh | number:'1.0-3' }}</td><td class="num">{{ t.kw | number:'1.0-3' }}</td>
           </tr>
         } @empty {

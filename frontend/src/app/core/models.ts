@@ -37,6 +37,8 @@ export interface Transferencia {
   tipo: string;
   kwh: number;
   kw: number;
+  nomeNodeOrigem: string;
+  nomeNodeDestino: string;
 }
 
 export interface ResultadoGlobal {

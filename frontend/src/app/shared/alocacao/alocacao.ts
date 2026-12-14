@@ -18,6 +18,7 @@ export class AlocacaoComponent {
   readonly dados = input<ResultadoGlobal | null>(null);
   /** Se indicado, as tabelas mostram só as linhas que envolvem este nó (os totais continuam a ser da rede). */
   readonly nodeId = input<string | null>(null);
+  
 
   protected readonly resultados = computed(() => {
     const d = this.dados(), id = this.nodeId();

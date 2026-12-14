@@ -43,7 +43,7 @@ public class KafkaConsService
     
     public void publicarHeartBeat()
     {
-        kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_NODE_HEARTBEAT, null, Map.of("porta", porta));
+        kafkaFuncoes.publicar(TOPICO, TipoEvento.ENERGY_NODE_HEARTBEAT, null, Map.of("porta", porta, "nome", configApp.getNomeNode()));
     }
     
     public void publicarExcedente(SituacaoEnergeticaResponseDTO balanco)
