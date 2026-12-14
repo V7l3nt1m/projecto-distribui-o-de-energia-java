@@ -114,7 +114,7 @@ export type TipoDispositivo = 'consumo' | 'producao' | 'storage';
 
 /** Estados aceites pelo backend em cada tipo (PATCH /estado/{id}). */
 export const ESTADOS: Record<TipoDispositivo, string[]> = {
-  consumo: ['LIGADO', 'DESLIGADO', 'ACTIVO', 'INDISPONIVEL'],
-  producao: ['DISPONIVEL', 'ACTIVO', 'INACTIVO', 'INDISPONIVEL'],
+  consumo: ['LIGADO', 'DESLIGADO'],
+  producao: ['ACTIVO', 'INACTIVO'],
   storage: ['ACTIVO', 'INACTIVO'],
 };
