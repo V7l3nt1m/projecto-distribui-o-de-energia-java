@@ -25,7 +25,7 @@ public class KafkaConsService {
     private final AllocationService allocationService;
     private final KafkaProdService kafkaProdService;
 
-    private final DeduplicadorEventos eventosVistos = new DeduplicadorEventos(20_000, Duration.ofMinutes(30));
+    private final DeduplicadorEventos eventosVistos = new DeduplicadorEventos(20_000, Duration.ofMinutes(30)); //limite, ttl de 30
 
     private record Marca(String incarnationId, long versao) {}
     private enum Veredito { ACEITE, NOVA_INCARNATION, ANTIGO }

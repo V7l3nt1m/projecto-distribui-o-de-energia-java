@@ -10,5 +10,7 @@ package ao.ucan.consumernode.model;
  */
 public enum EstadoProducao {
     ACTIVO,
-    INACTIVO
+    INACTIVO,
+    DISPONIVEL,
+    INDISPONIVEL
 }

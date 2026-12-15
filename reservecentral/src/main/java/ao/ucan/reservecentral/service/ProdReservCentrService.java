@@ -124,8 +124,8 @@ public class ProdReservCentrService {
             Disponivel d = calcular(c);
 
             BigDecimal fornecer = pedido.min(d.total());
-            BigDecimal daReserva = fornecer.min(d.reserva());      // ← reserva primeiro
-            BigDecimal daProducao = fornecer.subtract(daReserva);  // ← produção depois
+            BigDecimal daProducao = fornecer.min(d.producao());   // produção primeiro
+            BigDecimal daReserva = fornecer.subtract(daProducao);  // reserva só para o que faltar
 
             c.setEnergiaArmaz(c.getEnergiaArmaz().subtract(daReserva));
             c.setProducaoUsadaJanelaKwh(c.getProducaoUsadaJanelaKwh().add(daProducao));

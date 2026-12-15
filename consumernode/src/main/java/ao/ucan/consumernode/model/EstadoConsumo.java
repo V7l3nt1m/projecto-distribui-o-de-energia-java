@@ -10,5 +10,7 @@ package ao.ucan.consumernode.model;
  */
 public enum EstadoConsumo {
     LIGADO,
-    DESLIGADO
+    DESLIGADO,
+    ACTIVO,
+    INDISPONIVEL
 }

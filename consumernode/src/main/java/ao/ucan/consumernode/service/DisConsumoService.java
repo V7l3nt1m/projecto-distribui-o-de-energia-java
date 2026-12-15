@@ -146,7 +146,7 @@ public class DisConsumoService
 
     for (DisConsumo dispositivo : repository.findAll()) {
         if ((dispositivo.getEstado() == EstadoConsumo.LIGADO
-                || dispositivo.getEstado() == EstadoConsumo.LIGADO)
+                || dispositivo.getEstado() == EstadoConsumo.ACTIVO)
             && dentroDoPerfil(agora, dispositivo.getPerfilUtilInicio(), dispositivo.getPerfilUtilFim())) {
             // energia = potência × tempo
             BigDecimal energia = dispositivo.getPotencia().multiply(intervaloHoras);
@@ -178,7 +178,7 @@ public class DisConsumoService
         return repository.findAll()
                 .stream()
                 .filter(device -> device.getPrioridade() >= 4)
-                .filter(device -> device.getEstado() == EstadoConsumo.LIGADO)
+                .filter(device -> device.getEstado() == EstadoConsumo.LIGADO || device.getEstado() == EstadoConsumo.ACTIVO)
                 .sorted(Comparator.comparing(DisConsumo::getPrioridade).reversed())
                 .toList();
     }
